@@ -29,7 +29,7 @@ func NewConfig() (*Config, error) {
 	cfg := &Config{}
 
 	// this also reads env variables and overrides the values in the config file
-	err := cleanenv.ReadConfig("./cmd/product/config/config.yml", cfg)
+	err := cleanenv.ReadConfig("./internal/product/config/config.yml", cfg)
 	if err != nil {
 		return nil, fmt.Errorf("config error: %w", err)
 	}

@@ -2,12 +2,9 @@ package main
 
 import (
 	"log"
-	"os"
-	"os/signal"
-	"syscall"
 
-	"github.com/yuriykis/coffeeshop/cmd/product/config"
-	"github.com/yuriykis/coffeeshop/pkg/logger"
+	"github.com/yuriykis/coffeeshop/internal/product/app"
+	"github.com/yuriykis/coffeeshop/internal/product/config"
 )
 
 func main() {
@@ -16,11 +13,5 @@ func main() {
 		log.Fatalf("Config error: %s", err)
 	}
 
-	l := logger.New(cfg.Level)
-
-	l.Info("Hello %s %s", cfg.Name, cfg.Version)
-
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
-	<-quit
+	app.Run(cfg)
 }

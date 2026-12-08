@@ -7,4 +7,3 @@ http:
 
 logger:
   log_level: "debug"
-  rollbar_env: "product-service"

@@ -28,14 +28,10 @@ type Log struct {
 func NewConfig() (*Config, error) {
 	cfg := &Config{}
 
+	// this also reads env variables and overrides the values in the config file
 	err := cleanenv.ReadConfig("./cmd/product/config/config.yml", cfg)
 	if err != nil {
 		return nil, fmt.Errorf("config error: %w", err)
-	}
-
-	err = cleanenv.ReadEnv(cfg)
-	if err != nil {
-		return nil, err
 	}
 
 	return cfg, nil

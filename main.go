@@ -1,7 +1,16 @@
 package main
 
-import "fmt"
+import (
+	"coffeeshop/config"
+	"fmt"
+	"log"
+)
 
 func main() {
-	fmt.Println("Hello world")
+	cfg, err := config.NewConfig()
+	if err != nil {
+		log.Fatalf("Config error: %s", err)
+	}
+
+	fmt.Printf("Hello %s %s\n", cfg.Name, cfg.Version)
 }

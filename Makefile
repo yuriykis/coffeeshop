@@ -1,6 +1,6 @@
-.PHONY: run build lint fmt clean
+.PHONY: product build lint fmt clean
 
-run:
+product:
 	go run ./cmd/product
 
 build:

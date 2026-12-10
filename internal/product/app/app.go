@@ -2,11 +2,8 @@ package app
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"net"
-	"os"
-	"os/signal"
-	"syscall"
 
 	"google.golang.org/grpc"
 
@@ -15,9 +12,18 @@ import (
 	productv1 "github.com/yuriykis/coffeeshop/proto/product/v1"
 )
 
-func Run(cfg *config.Config) {
-	l := logger.New(cfg.Level)
-	l.Info("Init %s %s", cfg.Name, cfg.Version)
+type App struct {
+	l   *logger.Logger
+	cfg *config.Config
+}
+
+func New(l *logger.Logger, cfg *config.Config) *App {
+	return &App{l: l, cfg: cfg}
+}
+
+// Run serves gRPC until ctx is canceled, then stops the server gracefully.
+func (a *App) Run(ctx context.Context) error {
+	a.l.Info("Init %s %s", a.cfg.Name, a.cfg.Version)
 
 	// Repository
 	// ...
@@ -26,32 +32,30 @@ func Run(cfg *config.Config) {
 	// ...
 
 	// gRPC Server
-	addr := net.JoinHostPort(cfg.Host, cfg.Port)
+	addr := net.JoinHostPort(a.cfg.Host, a.cfg.Port)
 
-	lis, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", addr)
+	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
-		l.Fatal("listen on %s: %s", addr, err)
+		return fmt.Errorf("listen on %s: %w", addr, err)
 	}
 
 	srv := grpc.NewServer()
-	productv1.RegisterProductServiceServer(srv, &productServer{l: l})
+	productv1.RegisterProductServiceServer(srv, &productServer{l: a.l})
 
 	go func() {
-		l.Info("grpc server start at %s", lis.Addr())
-
-		err := srv.Serve(lis)
-		if err != nil && !errors.Is(err, grpc.ErrServerStopped) {
-			l.Fatal("grpc server: %s", err)
-		}
+		<-ctx.Done()
+		a.l.Info("shutting down")
+		srv.GracefulStop()
 	}()
 
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
-	<-quit
+	a.l.Info("grpc server start at %s", lis.Addr())
 
-	l.Info("shutting down")
+	err = srv.Serve(lis)
+	if err != nil {
+		return fmt.Errorf("grpc server: %w", err)
+	}
 
-	srv.GracefulStop()
+	return nil
 }
 
 type productServer struct {

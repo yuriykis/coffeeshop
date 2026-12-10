@@ -57,7 +57,7 @@ linters:
             - $gostd
             - github.com/yuriykis/coffeeshop
             - github.com/ilyakaznacheev/cleanenv
-            - github.com/gorilla/mux
+            - google.golang.org/grpc
             - github.com/sirupsen/logrus
     dupl:
       threshold: 100

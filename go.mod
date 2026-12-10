@@ -3,7 +3,6 @@ module github.com/yuriykis/coffeeshop
 go 1.26.2
 
 require (
-	github.com/gorilla/mux v1.8.1
 	github.com/ilyakaznacheev/cleanenv v1.5.0
 	github.com/sirupsen/logrus v1.10.2
 	google.golang.org/grpc v1.85.1

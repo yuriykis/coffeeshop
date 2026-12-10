@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package counter.v1;
+
+import "common/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/yuriykis/coffeeshop/proto/counter/v1;counterv1";
+
+service CounterService {
+  rpc GetListOrderFulfillment(GetListOrderFulfillmentRequest) returns (GetListOrderFulfillmentResponse);
+  rpc PlaceOrder(PlaceOrderRequest) returns (PlaceOrderResponse);
+}
+
+message GetListOrderFulfillmentRequest {}
+
+message GetListOrderFulfillmentResponse {
+  repeated OrderDto orders = 1;
+}
+
+message OrderDto {
+  common.v1.OrderSource order_source = 1;
+  string loyalty_member_id = 2;
+  common.v1.Status order_status = 3;
+  repeated LineItemDto line_items = 4;
+}
+
+message LineItemDto {
+  common.v1.ItemType item_type = 1;
+  string name = 2;
+  double price = 3;
+  common.v1.Status item_status = 4;
+  bool is_barista_order = 5;
+}
+
+message PlaceOrderRequest {
+  common.v1.CommandType command_type = 1;
+  common.v1.OrderSource order_source = 2;
+  string loyalty_member_id = 3;
+  repeated CommandItem barista_items = 4;
+  repeated CommandItem kitchen_items = 5;
+  google.protobuf.Timestamp timestamp = 6;
+}
+
+message PlaceOrderResponse {}
+
+message CommandItem {
+  common.v1.ItemType item_type = 1;
+}

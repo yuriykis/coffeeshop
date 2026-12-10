@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package common.v1;
+
+option go_package = "github.com/yuriykis/coffeeshop/proto/common/v1;commonv1";
+
+enum OrderSource {
+  ORDER_SOURCE_UNSPECIFIED = 0;
+  ORDER_SOURCE_COUNTER = 1;
+  ORDER_SOURCE_WEB = 2;
+}
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_PLACED = 1;
+  STATUS_IN_PROGRESS = 2;
+  STATUS_FULFILLED = 3;
+}
+
+enum ItemType {
+  ITEM_TYPE_UNSPECIFIED = 0;
+  // Beverages
+  ITEM_TYPE_CAPPUCCINO = 1;
+  ITEM_TYPE_COFFEE_BLACK = 2;
+  ITEM_TYPE_COFFEE_WITH_ROOM = 3;
+  ITEM_TYPE_ESPRESSO = 4;
+  ITEM_TYPE_ESPRESSO_DOUBLE = 5;
+  ITEM_TYPE_LATTE = 6;
+  // Food
+  ITEM_TYPE_CAKEPOP = 7;
+  ITEM_TYPE_CROISSANT = 8;
+  ITEM_TYPE_MUFFIN = 9;
+  ITEM_TYPE_CROISSANT_CHOCOLATE = 10;
+}
+
+enum CommandType {
+  COMMAND_TYPE_UNSPECIFIED = 0;
+  COMMAND_TYPE_PLACE_ORDER = 1;
+}

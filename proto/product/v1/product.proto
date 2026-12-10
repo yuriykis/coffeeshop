@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package product.v1;
+
+import "google/api/annotations.proto";
+
+option go_package = "github.com/yuriykis/coffeeshop/proto/product/v1;productv1";
+
+service ProductService {
+  rpc GetItemTypes(GetItemTypesRequest) returns (GetItemTypesResponse) {
+    option (google.api.http) = {get: "/v1/api/item-types"};
+  }
+}
+
+message GetItemTypesRequest {}
+
+message GetItemTypesResponse {
+  repeated ItemType item_types = 1;
+}
+
+message ItemType {
+  string name = 1;
+  int32  type = 2;
+}

@@ -7,9 +7,10 @@ import (
 )
 
 type Config struct {
-	App  `yaml:"app"`
-	HTTP `yaml:"http"`
-	Log  `yaml:"logger"`
+	App      `yaml:"app"`
+	HTTP     `yaml:"http"`
+	Log      `yaml:"logger"`
+	RabbitMQ `yaml:"rabbit_mq"`
 }
 
 type App struct {
@@ -24,6 +25,10 @@ type HTTP struct {
 
 type Log struct {
 	Level string `env-required:"true" yaml:"log_level" env:"LOG_LEVEL"`
+}
+
+type RabbitMQ struct {
+	URL string `env-required:"true" yaml:"url" env:"RABBITMQ_URL"`
 }
 
 func NewConfig() (*Config, error) {

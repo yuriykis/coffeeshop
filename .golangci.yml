@@ -59,6 +59,7 @@ linters:
             - github.com/ilyakaznacheev/cleanenv
             - google.golang.org/grpc
             - github.com/sirupsen/logrus
+            - github.com/rabbitmq/amqp091-go
     dupl:
       threshold: 100
     errcheck:

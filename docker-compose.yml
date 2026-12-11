@@ -44,10 +44,12 @@ services:
     image: coffeeshop-counter
     environment:
       APP_NAME: "counter-service in docker"
+      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/"
     ports:
       - 5002:5002
     depends_on:
       - postgres
+      - rabbitmq
     networks:
       - coffeeshop-network
 

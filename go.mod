@@ -4,6 +4,7 @@ go 1.26.2
 
 require (
 	github.com/ilyakaznacheev/cleanenv v1.5.0
+	github.com/rabbitmq/amqp091-go v1.17.0
 	github.com/sirupsen/logrus v1.10.2
 	google.golang.org/grpc v1.85.1
 	google.golang.org/protobuf v1.36.12

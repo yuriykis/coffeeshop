@@ -16,3 +16,6 @@
 
 # Build output
 bin/
+
+# Local environment variables
+.env

@@ -1,0 +1,20 @@
+FROM golang:1.26-alpine AS builder
+
+WORKDIR /src
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/product ./cmd/product
+
+FROM scratch
+
+WORKDIR /app
+
+COPY --from=builder /src/internal/product/config/config.yml ./internal/product/config/config.yml
+COPY --from=builder /out/product ./product
+
+EXPOSE 5001
+
+ENTRYPOINT ["./product"]

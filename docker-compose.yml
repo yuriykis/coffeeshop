@@ -13,17 +13,34 @@ services:
       - coffeeshop-network
 
   product:
-    build: 
+    build:
       context: .
       dockerfile: ./docker/Dockerfile-product
     container_name: product
-    image: go-coffeeshop-product
+    image: coffeeshop-product
     environment:
-      APP_NAME: 'product-service in docker'
+      APP_NAME: "product-service in docker"
     ports:
-      - 8080:8080
+      - 5001:5001
     depends_on:
       - postgres
+    networks:
+      - coffeeshop-network
+
+  counter:
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile-counter
+    container_name: counter
+    image: coffeeshop-counter
+    environment:
+      APP_NAME: "counter-service in docker"
+    ports:
+      - 5002:5002
+    depends_on:
+      - postgres
+    networks:
+      - coffeeshop-network
 
 networks:
   coffeeshop-network:

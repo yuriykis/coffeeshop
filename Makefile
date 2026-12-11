@@ -1,4 +1,4 @@
-.PHONY: product counter build lint fmt clean
+.PHONY: product counter barista build lint fmt clean
 
 product:
 	go run ./cmd/product
@@ -6,9 +6,13 @@ product:
 counter:
 	go run ./cmd/counter
 
+barista:
+	go run ./cmd/barista
+
 build:
 	go build -o bin/product ./cmd/product
 	go build -o bin/counter ./cmd/counter
+	go build -o bin/barista ./cmd/barista
 
 lint:
 	golangci-lint run

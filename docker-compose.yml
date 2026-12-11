@@ -51,5 +51,19 @@ services:
     networks:
       - coffeeshop-network
 
+  barista:
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile-barista
+    container_name: barista
+    image: coffeeshop-barista
+    environment:
+      APP_NAME: "barista-service in docker"
+    depends_on:
+      - postgres
+      - rabbitmq
+    networks:
+      - coffeeshop-network
+
 networks:
   coffeeshop-network:

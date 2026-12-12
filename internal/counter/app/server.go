@@ -1,0 +1,204 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/google/uuid"
+	amqp "github.com/rabbitmq/amqp091-go"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/yuriykis/coffeeshop/internal/counter/entity"
+	"github.com/yuriykis/coffeeshop/internal/event"
+	"github.com/yuriykis/coffeeshop/pkg/logger"
+	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
+	counterv1 "github.com/yuriykis/coffeeshop/proto/counter/v1"
+	productv1 "github.com/yuriykis/coffeeshop/proto/product/v1"
+)
+
+type counterServer struct {
+	counterv1.UnimplementedCounterServiceServer
+
+	l             *logger.Logger
+	rabbitConn    *amqp.Connection
+	productClient productv1.ProductServiceClient
+}
+
+func (s *counterServer) GetListOrderFulfillment(
+	_ context.Context, _ *counterv1.GetListOrderFulfillmentRequest,
+) (*counterv1.GetListOrderFulfillmentResponse, error) {
+	s.l.Info("gRPC: GetListOrderFulfillment")
+
+	return &counterv1.GetListOrderFulfillmentResponse{}, nil
+}
+
+func (s *counterServer) PlaceOrder(
+	ctx context.Context, req *counterv1.PlaceOrderRequest,
+) (*counterv1.PlaceOrderResponse, error) {
+	s.l.Info("gRPC: PlaceOrder")
+
+	order, err := s.buildOrder(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	s.l.Info("order created: id=%s items=%d", order.ID, len(order.LineItems))
+
+	err = s.publishBaristaEvents(ctx, order)
+	if err != nil {
+		return nil, err
+	}
+
+	return &counterv1.PlaceOrderResponse{}, nil
+}
+
+func (s *counterServer) buildOrder(
+	ctx context.Context,
+	req *counterv1.PlaceOrderRequest,
+) (*entity.Order, error) {
+	loyaltyMemberID, err := uuid.Parse(req.GetLoyaltyMemberId())
+	if err != nil {
+		return nil, status.Errorf(
+			codes.InvalidArgument,
+			"invalid loyalty_member_id: %v",
+			err,
+		)
+	}
+
+	order := entity.NewOrder(
+		req.GetOrderSource(),
+		loyaltyMemberID,
+		commonv1.Status_STATUS_IN_PROGRESS,
+	)
+
+	itemTypes := collectItemTypes(req.GetBaristaItems(), req.GetKitchenItems())
+	if len(itemTypes) == 0 {
+		return order, nil
+	}
+
+	resp, err := s.productClient.GetItemsByType(
+		ctx,
+		&productv1.GetItemsByTypeRequest{
+			ItemTypes: itemTypes,
+		},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("get items from product service: %w", err)
+	}
+
+	catalog := make(map[commonv1.ItemType]*productv1.Item, len(resp.GetItems()))
+	for _, item := range resp.GetItems() {
+		catalog[item.GetType()] = item
+	}
+
+	appendLineItems(order, req.GetBaristaItems(), catalog, true)
+	appendLineItems(order, req.GetKitchenItems(), catalog, false)
+
+	return order, nil
+}
+
+func collectItemTypes(
+	baristaItems, kitchenItems []*counterv1.CommandItem,
+) []commonv1.ItemType {
+	seen := make(
+		map[commonv1.ItemType]struct{},
+		len(baristaItems)+len(kitchenItems),
+	)
+	types := make([]commonv1.ItemType, 0, len(baristaItems)+len(kitchenItems))
+
+	groups := [][]*counterv1.CommandItem{baristaItems, kitchenItems}
+	for _, group := range groups {
+		for _, item := range group {
+			t := item.GetItemType()
+			if _, ok := seen[t]; ok {
+				continue
+			}
+
+			seen[t] = struct{}{}
+			types = append(types, t)
+		}
+	}
+
+	return types
+}
+
+func appendLineItems(
+	order *entity.Order,
+	items []*counterv1.CommandItem,
+	catalog map[commonv1.ItemType]*productv1.Item,
+	isBarista bool,
+) {
+	for _, cmdItem := range items {
+		product, ok := catalog[cmdItem.GetItemType()]
+		if !ok {
+			continue
+		}
+
+		order.LineItems = append(order.LineItems, entity.NewLineItem(
+			product.GetType(),
+			product.GetName(),
+			product.GetPrice(),
+			commonv1.Status_STATUS_IN_PROGRESS,
+			isBarista,
+		))
+	}
+}
+
+func (s *counterServer) publishBaristaEvents(
+	ctx context.Context,
+	order *entity.Order,
+) error {
+	ch, err := s.rabbitConn.Channel()
+	if err != nil {
+		return fmt.Errorf("open rabbitmq channel: %w", err)
+	}
+
+	defer func() {
+		if closeErr := ch.Close(); closeErr != nil {
+			s.l.Error("close rabbitmq channel: %s", closeErr)
+		}
+	}()
+
+	for _, item := range order.LineItems {
+		if !item.IsBaristaOrder {
+			continue
+		}
+
+		body, err := json.Marshal(event.BaristaOrdered{
+			OrderID:    order.ID,
+			LineItemID: item.ID,
+			ItemType:   item.ItemType,
+			Name:       item.Name,
+			Price:      item.Price,
+		})
+		if err != nil {
+			return fmt.Errorf("marshal barista event: %w", err)
+		}
+
+		err = ch.PublishWithContext(
+			ctx,
+			event.OrdersExchange,
+			event.BaristaOrderedRoutingKey,
+			false,
+			false,
+			amqp.Publishing{
+				ContentType: "application/json",
+				Body:        body,
+			},
+		)
+		if err != nil {
+			return fmt.Errorf("publish barista event: %w", err)
+		}
+
+		s.l.Info(
+			"published event to %s (%s): %s",
+			event.OrdersExchange,
+			event.BaristaOrderedRoutingKey,
+			body,
+		)
+	}
+
+	return nil
+}

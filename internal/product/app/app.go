@@ -69,14 +69,42 @@ type productServer struct {
 
 func newProductServer(l *logger.Logger) *productServer {
 	items := []*productv1.Item{
-		{Type: commonv1.ItemType_ITEM_TYPE_CAPPUCCINO, Name: "CAPPUCCINO", Price: 4.5},
-		{Type: commonv1.ItemType_ITEM_TYPE_COFFEE_BLACK, Name: "COFFEE_BLACK", Price: 3},
-		{Type: commonv1.ItemType_ITEM_TYPE_COFFEE_WITH_ROOM, Name: "COFFEE_WITH_ROOM", Price: 3},
-		{Type: commonv1.ItemType_ITEM_TYPE_ESPRESSO, Name: "ESPRESSO", Price: 3.5},
-		{Type: commonv1.ItemType_ITEM_TYPE_ESPRESSO_DOUBLE, Name: "ESPRESSO_DOUBLE", Price: 4.5},
+		{
+			Type:  commonv1.ItemType_ITEM_TYPE_CAPPUCCINO,
+			Name:  "CAPPUCCINO",
+			Price: 4.5,
+		},
+		{
+			Type:  commonv1.ItemType_ITEM_TYPE_COFFEE_BLACK,
+			Name:  "COFFEE_BLACK",
+			Price: 3,
+		},
+		{
+			Type:  commonv1.ItemType_ITEM_TYPE_COFFEE_WITH_ROOM,
+			Name:  "COFFEE_WITH_ROOM",
+			Price: 3,
+		},
+		{
+			Type:  commonv1.ItemType_ITEM_TYPE_ESPRESSO,
+			Name:  "ESPRESSO",
+			Price: 3.5,
+		},
+		{
+			Type:  commonv1.ItemType_ITEM_TYPE_ESPRESSO_DOUBLE,
+			Name:  "ESPRESSO_DOUBLE",
+			Price: 4.5,
+		},
 		{Type: commonv1.ItemType_ITEM_TYPE_LATTE, Name: "LATTE", Price: 4.5},
-		{Type: commonv1.ItemType_ITEM_TYPE_CAKEPOP, Name: "CAKEPOP", Price: 2.5},
-		{Type: commonv1.ItemType_ITEM_TYPE_CROISSANT, Name: "CROISSANT", Price: 3.25},
+		{
+			Type:  commonv1.ItemType_ITEM_TYPE_CAKEPOP,
+			Name:  "CAKEPOP",
+			Price: 2.5,
+		},
+		{
+			Type:  commonv1.ItemType_ITEM_TYPE_CROISSANT,
+			Name:  "CROISSANT",
+			Price: 3.25,
+		},
 		{Type: commonv1.ItemType_ITEM_TYPE_MUFFIN, Name: "MUFFIN", Price: 3},
 		{
 			Type:  commonv1.ItemType_ITEM_TYPE_CROISSANT_CHOCOLATE,

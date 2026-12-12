@@ -19,7 +19,9 @@ type Logger struct {
 	logger *logrus.Entry
 }
 
-var _ Interface = (*Logger)(nil) // compile-time check that Logger implements Interface
+var _ Interface = (*Logger)(
+	nil,
+) // compile-time check that Logger implements Interface
 
 func New(level string) *Logger {
 	var l logrus.Level

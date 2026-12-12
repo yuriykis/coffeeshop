@@ -101,7 +101,12 @@ func (a *App) connectToRabbit(ctx context.Context) (*amqp.Connection, error) {
 		}
 
 		lastErr = err
-		a.l.Warn("rabbitmq not ready (attempt %d/%d): %s", attempt+1, rabbitRetryCount, err)
+		a.l.Warn(
+			"rabbitmq not ready (attempt %d/%d): %s",
+			attempt+1,
+			rabbitRetryCount,
+			err,
+		)
 
 		timer := time.NewTimer(rabbitRetryBackoff)
 		select {
@@ -113,7 +118,11 @@ func (a *App) connectToRabbit(ctx context.Context) (*amqp.Connection, error) {
 		}
 	}
 
-	return nil, fmt.Errorf("connect to rabbitmq after %d attempts: %w", rabbitRetryCount, lastErr)
+	return nil, fmt.Errorf(
+		"connect to rabbitmq after %d attempts: %w",
+		rabbitRetryCount,
+		lastErr,
+	)
 }
 
 func setupQueue(ch *amqp.Channel) error {

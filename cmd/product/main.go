@@ -21,7 +21,11 @@ func main() {
 	l := logger.New(cfg.Level)
 
 	// ctx is canceled on Ctrl+C or SIGTERM, which stops the app gracefully.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
 
 	err = app.New(l, cfg).Run(ctx)
 

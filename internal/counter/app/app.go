@@ -37,7 +37,8 @@ func New(l *logger.Logger, cfg *config.Config) *App {
 	return &App{l: l, cfg: cfg}
 }
 
-// Run connects to RabbitMQ and ProductService, then serves gRPC until ctx is canceled.
+// Run connects to RabbitMQ and ProductService, then serves gRPC until ctx is
+// canceled.
 func (a *App) Run(ctx context.Context) error {
 	a.l.Info("Init %s %s", a.cfg.Name, a.cfg.Version)
 
@@ -71,7 +72,11 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}()
 
-	return a.serveGRPC(ctx, conn, productv1.NewProductServiceClient(productConn))
+	return a.serveGRPC(
+		ctx,
+		conn,
+		productv1.NewProductServiceClient(productConn),
+	)
 }
 
 func (a *App) serveGRPC(
@@ -121,7 +126,12 @@ func (a *App) connectToRabbit(ctx context.Context) (*amqp.Connection, error) {
 		}
 
 		lastErr = err
-		a.l.Warn("rabbitmq not ready (attempt %d/%d): %s", attempt+1, rabbitRetryCount, err)
+		a.l.Warn(
+			"rabbitmq not ready (attempt %d/%d): %s",
+			attempt+1,
+			rabbitRetryCount,
+			err,
+		)
 
 		timer := time.NewTimer(rabbitRetryBackoff)
 		select {
@@ -133,7 +143,11 @@ func (a *App) connectToRabbit(ctx context.Context) (*amqp.Connection, error) {
 		}
 	}
 
-	return nil, fmt.Errorf("connect to rabbitmq after %d attempts: %w", rabbitRetryCount, lastErr)
+	return nil, fmt.Errorf(
+		"connect to rabbitmq after %d attempts: %w",
+		rabbitRetryCount,
+		lastErr,
+	)
 }
 
 func declareExchange(conn *amqp.Connection) error {
@@ -202,7 +216,11 @@ func (s *counterServer) buildOrder(
 ) (*entity.Order, error) {
 	loyaltyMemberID, err := uuid.Parse(req.GetLoyaltyMemberId())
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid loyalty_member_id: %v", err)
+		return nil, status.Errorf(
+			codes.InvalidArgument,
+			"invalid loyalty_member_id: %v",
+			err,
+		)
 	}
 
 	order := entity.NewOrder(
@@ -216,9 +234,12 @@ func (s *counterServer) buildOrder(
 		return order, nil
 	}
 
-	resp, err := s.productClient.GetItemsByType(ctx, &productv1.GetItemsByTypeRequest{
-		ItemTypes: itemTypes,
-	})
+	resp, err := s.productClient.GetItemsByType(
+		ctx,
+		&productv1.GetItemsByTypeRequest{
+			ItemTypes: itemTypes,
+		},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("get items from product service: %w", err)
 	}
@@ -234,11 +255,17 @@ func (s *counterServer) buildOrder(
 	return order, nil
 }
 
-func collectItemTypes(baristaItems, kitchenItems []*counterv1.CommandItem) []commonv1.ItemType {
-	seen := make(map[commonv1.ItemType]struct{}, len(baristaItems)+len(kitchenItems))
+func collectItemTypes(
+	baristaItems, kitchenItems []*counterv1.CommandItem,
+) []commonv1.ItemType {
+	seen := make(
+		map[commonv1.ItemType]struct{},
+		len(baristaItems)+len(kitchenItems),
+	)
 	types := make([]commonv1.ItemType, 0, len(baristaItems)+len(kitchenItems))
 
-	for _, group := range [][]*counterv1.CommandItem{baristaItems, kitchenItems} {
+	groups := [][]*counterv1.CommandItem{baristaItems, kitchenItems}
+	for _, group := range groups {
 		for _, item := range group {
 			t := item.GetItemType()
 			if _, ok := seen[t]; ok {
@@ -275,7 +302,10 @@ func appendLineItems(
 	}
 }
 
-func (s *counterServer) publishBaristaEvents(ctx context.Context, order *entity.Order) error {
+func (s *counterServer) publishBaristaEvents(
+	ctx context.Context,
+	order *entity.Order,
+) error {
 	ch, err := s.rabbitConn.Channel()
 	if err != nil {
 		return fmt.Errorf("open rabbitmq channel: %w", err)

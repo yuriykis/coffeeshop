@@ -28,6 +28,7 @@ linters:
     - gosec
     - govet
     - ineffassign
+    - lll
     - makezero
     - misspell
     - mnd
@@ -93,6 +94,9 @@ linters:
     govet:
       enable:
         - shadow
+    lll:
+      line-length: 80
+      tab-width: 4
     misspell:
       locale: US
     mnd:
@@ -141,6 +145,7 @@ formatters:
         group-params: true
         clothe-returns: true
     golines:
+      max-len: 80
       reformat-tags: false
   exclusions:
     generated: lax

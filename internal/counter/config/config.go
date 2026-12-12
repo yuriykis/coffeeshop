@@ -12,6 +12,7 @@ type Config struct {
 	Log           `yaml:"logger"`
 	RabbitMQ      RabbitMQ      `yaml:"rabbit_mq"`
 	ProductClient ProductClient `yaml:"product_client"`
+	Postgres      Postgres      `yaml:"postgres"`
 }
 
 type App struct {
@@ -34,6 +35,10 @@ type RabbitMQ struct {
 
 type ProductClient struct {
 	URL string `env-required:"true" yaml:"url" env:"PRODUCT_CLIENT_URL"`
+}
+
+type Postgres struct {
+	URL string `env-required:"true" yaml:"url" env:"POSTGRES_URL"`
 }
 
 func NewConfig() (*Config, error) {

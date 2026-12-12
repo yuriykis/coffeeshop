@@ -62,6 +62,7 @@ linters:
             - github.com/sirupsen/logrus
             - github.com/rabbitmq/amqp091-go
             - github.com/google/uuid
+            - github.com/jackc/pgx/v5
     dupl:
       threshold: 100
     errcheck:

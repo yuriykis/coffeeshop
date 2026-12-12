@@ -46,6 +46,7 @@ services:
       APP_NAME: "counter-service in docker"
       RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/"
       PRODUCT_CLIENT_URL: "product:5001"
+      POSTGRES_URL: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable"
     ports:
       - 5002:5002
     depends_on:

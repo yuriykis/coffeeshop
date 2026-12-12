@@ -1,4 +1,4 @@
-.PHONY: product counter barista build lint fmt clean
+.PHONY: product counter barista up down build lint fmt clean
 
 product:
 	go run ./cmd/product
@@ -8,6 +8,12 @@ counter:
 
 barista:
 	go run ./cmd/barista
+
+up:
+	docker compose up --build
+
+down:
+	docker compose down
 
 build:
 	go build -o bin/product ./cmd/product

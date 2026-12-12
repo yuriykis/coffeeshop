@@ -7,6 +7,7 @@
 package productv1
 
 import (
+	v1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -59,7 +60,7 @@ func (*GetItemTypesRequest) Descriptor() ([]byte, []int) {
 
 type GetItemTypesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ItemTypes     []*ItemType            `protobuf:"bytes,1,rep,name=item_types,json=itemTypes,proto3" json:"item_types,omitempty"`
+	Items         []*Item                `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -94,35 +95,34 @@ func (*GetItemTypesResponse) Descriptor() ([]byte, []int) {
 	return file_product_v1_product_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *GetItemTypesResponse) GetItemTypes() []*ItemType {
+func (x *GetItemTypesResponse) GetItems() []*Item {
 	if x != nil {
-		return x.ItemTypes
+		return x.Items
 	}
 	return nil
 }
 
-type ItemType struct {
+type GetItemsByTypeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Type          int32                  `protobuf:"varint,2,opt,name=type,proto3" json:"type,omitempty"`
+	ItemTypes     []v1.ItemType          `protobuf:"varint,1,rep,packed,name=item_types,json=itemTypes,proto3,enum=common.v1.ItemType" json:"item_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ItemType) Reset() {
-	*x = ItemType{}
+func (x *GetItemsByTypeRequest) Reset() {
+	*x = GetItemsByTypeRequest{}
 	mi := &file_product_v1_product_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ItemType) String() string {
+func (x *GetItemsByTypeRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ItemType) ProtoMessage() {}
+func (*GetItemsByTypeRequest) ProtoMessage() {}
 
-func (x *ItemType) ProtoReflect() protoreflect.Message {
+func (x *GetItemsByTypeRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_product_v1_product_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -134,21 +134,118 @@ func (x *ItemType) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ItemType.ProtoReflect.Descriptor instead.
-func (*ItemType) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetItemsByTypeRequest.ProtoReflect.Descriptor instead.
+func (*GetItemsByTypeRequest) Descriptor() ([]byte, []int) {
 	return file_product_v1_product_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *ItemType) GetName() string {
+func (x *GetItemsByTypeRequest) GetItemTypes() []v1.ItemType {
+	if x != nil {
+		return x.ItemTypes
+	}
+	return nil
+}
+
+type GetItemsByTypeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*Item                `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetItemsByTypeResponse) Reset() {
+	*x = GetItemsByTypeResponse{}
+	mi := &file_product_v1_product_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetItemsByTypeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetItemsByTypeResponse) ProtoMessage() {}
+
+func (x *GetItemsByTypeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_product_v1_product_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetItemsByTypeResponse.ProtoReflect.Descriptor instead.
+func (*GetItemsByTypeResponse) Descriptor() ([]byte, []int) {
+	return file_product_v1_product_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetItemsByTypeResponse) GetItems() []*Item {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type Item struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          v1.ItemType            `protobuf:"varint,1,opt,name=type,proto3,enum=common.v1.ItemType" json:"type,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Price         float64                `protobuf:"fixed64,3,opt,name=price,proto3" json:"price,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Item) Reset() {
+	*x = Item{}
+	mi := &file_product_v1_product_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Item) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Item) ProtoMessage() {}
+
+func (x *Item) ProtoReflect() protoreflect.Message {
+	mi := &file_product_v1_product_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Item.ProtoReflect.Descriptor instead.
+func (*Item) Descriptor() ([]byte, []int) {
+	return file_product_v1_product_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *Item) GetType() v1.ItemType {
+	if x != nil {
+		return x.Type
+	}
+	return v1.ItemType(0)
+}
+
+func (x *Item) GetName() string {
 	if x != nil {
 		return x.Name
 	}
 	return ""
 }
 
-func (x *ItemType) GetType() int32 {
+func (x *Item) GetPrice() float64 {
 	if x != nil {
-		return x.Type
+		return x.Price
 	}
 	return 0
 }
@@ -158,16 +255,22 @@ var File_product_v1_product_proto protoreflect.FileDescriptor
 const file_product_v1_product_proto_rawDesc = "" +
 	"\n" +
 	"\x18product/v1/product.proto\x12\n" +
-	"product.v1\"\x15\n" +
-	"\x13GetItemTypesRequest\"K\n" +
-	"\x14GetItemTypesResponse\x123\n" +
+	"product.v1\x1a\x16common/v1/common.proto\"\x15\n" +
+	"\x13GetItemTypesRequest\">\n" +
+	"\x14GetItemTypesResponse\x12&\n" +
+	"\x05items\x18\x01 \x03(\v2\x10.product.v1.ItemR\x05items\"K\n" +
+	"\x15GetItemsByTypeRequest\x122\n" +
 	"\n" +
-	"item_types\x18\x01 \x03(\v2\x14.product.v1.ItemTypeR\titemTypes\"2\n" +
-	"\bItemType\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04type\x18\x02 \x01(\x05R\x04type2c\n" +
+	"item_types\x18\x01 \x03(\x0e2\x13.common.v1.ItemTypeR\titemTypes\"@\n" +
+	"\x16GetItemsByTypeResponse\x12&\n" +
+	"\x05items\x18\x01 \x03(\v2\x10.product.v1.ItemR\x05items\"Y\n" +
+	"\x04Item\x12'\n" +
+	"\x04type\x18\x01 \x01(\x0e2\x13.common.v1.ItemTypeR\x04type\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05price\x18\x03 \x01(\x01R\x05price2\xbc\x01\n" +
 	"\x0eProductService\x12Q\n" +
-	"\fGetItemTypes\x12\x1f.product.v1.GetItemTypesRequest\x1a .product.v1.GetItemTypesResponseB;Z9github.com/yuriykis/coffeeshop/proto/product/v1;productv1b\x06proto3"
+	"\fGetItemTypes\x12\x1f.product.v1.GetItemTypesRequest\x1a .product.v1.GetItemTypesResponse\x12W\n" +
+	"\x0eGetItemsByType\x12!.product.v1.GetItemsByTypeRequest\x1a\".product.v1.GetItemsByTypeResponseB;Z9github.com/yuriykis/coffeeshop/proto/product/v1;productv1b\x06proto3"
 
 var (
 	file_product_v1_product_proto_rawDescOnce sync.Once
@@ -181,21 +284,29 @@ func file_product_v1_product_proto_rawDescGZIP() []byte {
 	return file_product_v1_product_proto_rawDescData
 }
 
-var file_product_v1_product_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_product_v1_product_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_product_v1_product_proto_goTypes = []any{
-	(*GetItemTypesRequest)(nil),  // 0: product.v1.GetItemTypesRequest
-	(*GetItemTypesResponse)(nil), // 1: product.v1.GetItemTypesResponse
-	(*ItemType)(nil),             // 2: product.v1.ItemType
+	(*GetItemTypesRequest)(nil),    // 0: product.v1.GetItemTypesRequest
+	(*GetItemTypesResponse)(nil),   // 1: product.v1.GetItemTypesResponse
+	(*GetItemsByTypeRequest)(nil),  // 2: product.v1.GetItemsByTypeRequest
+	(*GetItemsByTypeResponse)(nil), // 3: product.v1.GetItemsByTypeResponse
+	(*Item)(nil),                   // 4: product.v1.Item
+	(v1.ItemType)(0),               // 5: common.v1.ItemType
 }
 var file_product_v1_product_proto_depIdxs = []int32{
-	2, // 0: product.v1.GetItemTypesResponse.item_types:type_name -> product.v1.ItemType
-	0, // 1: product.v1.ProductService.GetItemTypes:input_type -> product.v1.GetItemTypesRequest
-	1, // 2: product.v1.ProductService.GetItemTypes:output_type -> product.v1.GetItemTypesResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	4, // 0: product.v1.GetItemTypesResponse.items:type_name -> product.v1.Item
+	5, // 1: product.v1.GetItemsByTypeRequest.item_types:type_name -> common.v1.ItemType
+	4, // 2: product.v1.GetItemsByTypeResponse.items:type_name -> product.v1.Item
+	5, // 3: product.v1.Item.type:type_name -> common.v1.ItemType
+	0, // 4: product.v1.ProductService.GetItemTypes:input_type -> product.v1.GetItemTypesRequest
+	2, // 5: product.v1.ProductService.GetItemsByType:input_type -> product.v1.GetItemsByTypeRequest
+	1, // 6: product.v1.ProductService.GetItemTypes:output_type -> product.v1.GetItemTypesResponse
+	3, // 7: product.v1.ProductService.GetItemsByType:output_type -> product.v1.GetItemsByTypeResponse
+	6, // [6:8] is the sub-list for method output_type
+	4, // [4:6] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_product_v1_product_proto_init() }
@@ -209,7 +320,7 @@ func file_product_v1_product_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_product_v1_product_proto_rawDesc), len(file_product_v1_product_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -9,6 +9,7 @@ import (
 
 	"github.com/yuriykis/coffeeshop/internal/product/config"
 	"github.com/yuriykis/coffeeshop/pkg/logger"
+	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 	productv1 "github.com/yuriykis/coffeeshop/proto/product/v1"
 )
 
@@ -40,7 +41,7 @@ func (a *App) Run(ctx context.Context) error {
 	}
 
 	srv := grpc.NewServer()
-	productv1.RegisterProductServiceServer(srv, &productServer{l: a.l})
+	productv1.RegisterProductServiceServer(srv, newProductServer(a.l))
 
 	go func() {
 		<-ctx.Done()
@@ -61,7 +62,35 @@ func (a *App) Run(ctx context.Context) error {
 type productServer struct {
 	productv1.UnimplementedProductServiceServer
 
-	l *logger.Logger
+	l      *logger.Logger
+	items  []*productv1.Item
+	byType map[commonv1.ItemType]*productv1.Item
+}
+
+func newProductServer(l *logger.Logger) *productServer {
+	items := []*productv1.Item{
+		{Type: commonv1.ItemType_ITEM_TYPE_CAPPUCCINO, Name: "CAPPUCCINO", Price: 4.5},
+		{Type: commonv1.ItemType_ITEM_TYPE_COFFEE_BLACK, Name: "COFFEE_BLACK", Price: 3},
+		{Type: commonv1.ItemType_ITEM_TYPE_COFFEE_WITH_ROOM, Name: "COFFEE_WITH_ROOM", Price: 3},
+		{Type: commonv1.ItemType_ITEM_TYPE_ESPRESSO, Name: "ESPRESSO", Price: 3.5},
+		{Type: commonv1.ItemType_ITEM_TYPE_ESPRESSO_DOUBLE, Name: "ESPRESSO_DOUBLE", Price: 4.5},
+		{Type: commonv1.ItemType_ITEM_TYPE_LATTE, Name: "LATTE", Price: 4.5},
+		{Type: commonv1.ItemType_ITEM_TYPE_CAKEPOP, Name: "CAKEPOP", Price: 2.5},
+		{Type: commonv1.ItemType_ITEM_TYPE_CROISSANT, Name: "CROISSANT", Price: 3.25},
+		{Type: commonv1.ItemType_ITEM_TYPE_MUFFIN, Name: "MUFFIN", Price: 3},
+		{Type: commonv1.ItemType_ITEM_TYPE_CROISSANT_CHOCOLATE, Name: "CROISSANT_CHOCOLATE", Price: 3.5},
+	}
+
+	byType := make(map[commonv1.ItemType]*productv1.Item, len(items))
+	for _, item := range items {
+		byType[item.GetType()] = item
+	}
+
+	return &productServer{
+		l:      l,
+		items:  items,
+		byType: byType,
+	}
 }
 
 func (s *productServer) GetItemTypes(
@@ -70,17 +99,26 @@ func (s *productServer) GetItemTypes(
 	s.l.Info("gRPC: GetItemTypes")
 
 	return &productv1.GetItemTypesResponse{
-		ItemTypes: []*productv1.ItemType{
-			{Name: "CAPPUCCINO", Type: 0},
-			{Name: "COFFEE_BLACK", Type: 1},
-			{Name: "COFFEE_WITH_ROOM", Type: 2},
-			{Name: "ESPRESSO", Type: 3},
-			{Name: "ESPRESSO_DOUBLE", Type: 4},
-			{Name: "LATTE", Type: 5},
-			{Name: "CAKEPOP", Type: 6},
-			{Name: "CROISSANT", Type: 7},
-			{Name: "MUFFIN", Type: 8},
-			{Name: "CROISSANT_CHOCOLATE", Type: 9},
-		},
+		Items: s.items,
+	}, nil
+}
+
+func (s *productServer) GetItemsByType(
+	_ context.Context, req *productv1.GetItemsByTypeRequest,
+) (*productv1.GetItemsByTypeResponse, error) {
+	s.l.Info("gRPC: GetItemsByType")
+
+	items := make([]*productv1.Item, 0, len(req.GetItemTypes()))
+	for _, itemType := range req.GetItemTypes() {
+		item, ok := s.byType[itemType]
+		if !ok {
+			continue
+		}
+
+		items = append(items, item)
+	}
+
+	return &productv1.GetItemsByTypeResponse{
+		Items: items,
 	}, nil
 }

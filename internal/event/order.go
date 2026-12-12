@@ -1,12 +1,20 @@
 package event
 
-const (
-	OrdersExchange   = "orders_topic"
-	OrdersRoutingKey = "orders.placed"
+import (
+	"github.com/google/uuid"
+
+	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 )
 
-type OrderPlaced struct {
-	LoyaltyMemberID string `json:"loyalty_member_id"`
-	BaristaItems    int    `json:"barista_items"`
-	KitchenItems    int    `json:"kitchen_items"`
+const (
+	OrdersExchange           = "orders_topic"
+	BaristaOrderedRoutingKey = "orders.barista"
+)
+
+type BaristaOrdered struct {
+	OrderID    uuid.UUID         `json:"order_id"`
+	LineItemID uuid.UUID         `json:"line_item_id"`
+	ItemType   commonv1.ItemType `json:"item_type"`
+	Name       string            `json:"name"`
+	Price      float64           `json:"price"`
 }

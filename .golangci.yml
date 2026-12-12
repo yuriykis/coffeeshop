@@ -60,6 +60,7 @@ linters:
             - google.golang.org/grpc
             - github.com/sirupsen/logrus
             - github.com/rabbitmq/amqp091-go
+            - github.com/google/uuid
     dupl:
       threshold: 100
     errcheck:

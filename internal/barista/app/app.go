@@ -73,7 +73,7 @@ func (a *App) Run(ctx context.Context) error {
 		return fmt.Errorf("consume %s: %w", baristaQueue, err)
 	}
 
-	a.l.Info("waiting for messages on %s (%s -> %s)", baristaQueue, event.OrdersExchange, event.OrdersRoutingKey)
+	a.l.Info("waiting for messages on %s (%s -> %s)", baristaQueue, event.OrdersExchange, event.BaristaOrderedRoutingKey)
 
 	for msg := range msgs {
 		a.handleDelivery(&msg)
@@ -139,20 +139,20 @@ func setupQueue(ch *amqp.Channel) error {
 
 	err = ch.QueueBind(
 		baristaQueue,
-		event.OrdersRoutingKey,
+		event.BaristaOrderedRoutingKey,
 		event.OrdersExchange,
 		false,
 		nil,
 	)
 	if err != nil {
-		return fmt.Errorf("bind queue %s to %s (%s): %w", baristaQueue, event.OrdersExchange, event.OrdersRoutingKey, err)
+		return fmt.Errorf("bind queue %s to %s (%s): %w", baristaQueue, event.OrdersExchange, event.BaristaOrderedRoutingKey, err)
 	}
 
 	return nil
 }
 
 func (a *App) handleDelivery(msg *amqp.Delivery) {
-	var ev event.OrderPlaced
+	var ev event.BaristaOrdered
 
 	err := json.Unmarshal(msg.Body, &ev)
 	if err != nil {
@@ -166,8 +166,8 @@ func (a *App) handleDelivery(msg *amqp.Delivery) {
 	}
 
 	a.l.Info(
-		"received event (%s): loyalty_member_id=%s barista_items=%d kitchen_items=%d",
-		msg.RoutingKey, ev.LoyaltyMemberID, ev.BaristaItems, ev.KitchenItems,
+		"received event (%s): order_id=%s line_item_id=%s name=%s price=%.2f",
+		msg.RoutingKey, ev.OrderID, ev.LineItemID, ev.Name, ev.Price,
 	)
 
 	if ackErr := msg.Ack(false); ackErr != nil {

@@ -11,3 +11,6 @@ logger:
 
 rabbit_mq:
   url: "amqp://guest:guest@localhost:5672/"
+
+product_client:
+  url: "localhost:5001"

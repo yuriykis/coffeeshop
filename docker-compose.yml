@@ -61,6 +61,7 @@ services:
     image: coffeeshop-barista
     environment:
       APP_NAME: "barista-service in docker"
+      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/"
     depends_on:
       - postgres
       - rabbitmq

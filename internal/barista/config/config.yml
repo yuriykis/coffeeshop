@@ -4,3 +4,6 @@ app:
 
 logger:
   log_level: "debug"
+
+rabbit_mq:
+  url: "amqp://guest:guest@localhost:5672/"

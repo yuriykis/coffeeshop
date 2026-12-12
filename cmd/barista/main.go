@@ -23,7 +23,11 @@ func main() {
 	// ctx is canceled on Ctrl+C or SIGTERM, which stops the app gracefully.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 
-	app.New(l, cfg).Run(ctx)
+	err = app.New(l, cfg).Run(ctx)
 
 	stop()
+
+	if err != nil {
+		l.Fatal("app: %s", err)
+	}
 }

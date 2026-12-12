@@ -73,7 +73,12 @@ func (a *App) Run(ctx context.Context) error {
 		return fmt.Errorf("consume %s: %w", baristaQueue, err)
 	}
 
-	a.l.Info("waiting for messages on %s (%s -> %s)", baristaQueue, event.OrdersExchange, event.BaristaOrderedRoutingKey)
+	a.l.Info(
+		"waiting for messages on %s (%s -> %s)",
+		baristaQueue,
+		event.OrdersExchange,
+		event.BaristaOrderedRoutingKey,
+	)
 
 	for msg := range msgs {
 		a.handleDelivery(&msg)
@@ -145,7 +150,13 @@ func setupQueue(ch *amqp.Channel) error {
 		nil,
 	)
 	if err != nil {
-		return fmt.Errorf("bind queue %s to %s (%s): %w", baristaQueue, event.OrdersExchange, event.BaristaOrderedRoutingKey, err)
+		return fmt.Errorf(
+			"bind queue %s to %s (%s): %w",
+			baristaQueue,
+			event.OrdersExchange,
+			event.BaristaOrderedRoutingKey,
+			err,
+		)
 	}
 
 	return nil

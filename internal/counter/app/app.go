@@ -196,13 +196,20 @@ func (s *counterServer) PlaceOrder(
 	return &counterv1.PlaceOrderResponse{}, nil
 }
 
-func (s *counterServer) buildOrder(ctx context.Context, req *counterv1.PlaceOrderRequest) (*entity.Order, error) {
+func (s *counterServer) buildOrder(
+	ctx context.Context,
+	req *counterv1.PlaceOrderRequest,
+) (*entity.Order, error) {
 	loyaltyMemberID, err := uuid.Parse(req.GetLoyaltyMemberId())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid loyalty_member_id: %v", err)
 	}
 
-	order := entity.NewOrder(req.GetOrderSource(), loyaltyMemberID, commonv1.Status_STATUS_IN_PROGRESS)
+	order := entity.NewOrder(
+		req.GetOrderSource(),
+		loyaltyMemberID,
+		commonv1.Status_STATUS_IN_PROGRESS,
+	)
 
 	itemTypes := collectItemTypes(req.GetBaristaItems(), req.GetKitchenItems())
 	if len(itemTypes) == 0 {
@@ -311,7 +318,12 @@ func (s *counterServer) publishBaristaEvents(ctx context.Context, order *entity.
 			return fmt.Errorf("publish barista event: %w", err)
 		}
 
-		s.l.Info("published event to %s (%s): %s", event.OrdersExchange, event.BaristaOrderedRoutingKey, body)
+		s.l.Info(
+			"published event to %s (%s): %s",
+			event.OrdersExchange,
+			event.BaristaOrderedRoutingKey,
+			body,
+		)
 	}
 
 	return nil

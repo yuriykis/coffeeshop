@@ -78,7 +78,11 @@ func newProductServer(l *logger.Logger) *productServer {
 		{Type: commonv1.ItemType_ITEM_TYPE_CAKEPOP, Name: "CAKEPOP", Price: 2.5},
 		{Type: commonv1.ItemType_ITEM_TYPE_CROISSANT, Name: "CROISSANT", Price: 3.25},
 		{Type: commonv1.ItemType_ITEM_TYPE_MUFFIN, Name: "MUFFIN", Price: 3},
-		{Type: commonv1.ItemType_ITEM_TYPE_CROISSANT_CHOCOLATE, Name: "CROISSANT_CHOCOLATE", Price: 3.5},
+		{
+			Type:  commonv1.ItemType_ITEM_TYPE_CROISSANT_CHOCOLATE,
+			Name:  "CROISSANT_CHOCOLATE",
+			Price: 3.5,
+		},
 	}
 
 	byType := make(map[commonv1.ItemType]*productv1.Item, len(items))

@@ -129,6 +129,7 @@ formatters:
     - gofmt
     - gofumpt
     - goimports
+    - golines
   settings:
     gci:
       sections:
@@ -139,6 +140,8 @@ formatters:
       extra:
         group-params: true
         clothe-returns: true
+    golines:
+      reformat-tags: false
   exclusions:
     generated: lax
     paths:

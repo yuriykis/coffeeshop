@@ -98,7 +98,6 @@ func (a *App) connectToRabbit(ctx context.Context) (*amqp.Connection, error) {
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-
 			return nil, fmt.Errorf("connect to rabbitmq: %w", ctx.Err())
 		case <-timer.C:
 		}

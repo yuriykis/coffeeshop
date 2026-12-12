@@ -11,13 +11,12 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/yuriykis/coffeeshop/internal/counter/config"
+	"github.com/yuriykis/coffeeshop/internal/event"
 	"github.com/yuriykis/coffeeshop/pkg/logger"
 	counterv1 "github.com/yuriykis/coffeeshop/proto/counter/v1"
 )
 
 const (
-	ordersExchange     = "orders_topic"
-	ordersRoutingKey   = "orders.placed"
 	rabbitRetryCount   = 5
 	rabbitRetryBackoff = 2 * time.Second
 )
@@ -115,7 +114,7 @@ func declareExchange(conn *amqp.Connection) error {
 	defer func() { _ = ch.Close() }()
 
 	err = ch.ExchangeDeclare(
-		ordersExchange,
+		event.OrdersExchange,
 		"topic",
 		true,
 		false,
@@ -124,16 +123,10 @@ func declareExchange(conn *amqp.Connection) error {
 		nil,
 	)
 	if err != nil {
-		return fmt.Errorf("declare exchange %s: %w", ordersExchange, err)
+		return fmt.Errorf("declare exchange %s: %w", event.OrdersExchange, err)
 	}
 
 	return nil
-}
-
-type orderPlacedEvent struct {
-	LoyaltyMemberID string `json:"loyalty_member_id"`
-	BaristaItems    int    `json:"barista_items"`
-	KitchenItems    int    `json:"kitchen_items"`
 }
 
 type counterServer struct {
@@ -167,7 +160,7 @@ func (s *counterServer) PlaceOrder(
 		}
 	}()
 
-	body, err := json.Marshal(orderPlacedEvent{
+	body, err := json.Marshal(event.OrderPlaced{
 		LoyaltyMemberID: req.GetLoyaltyMemberId(),
 		BaristaItems:    len(req.GetBaristaItems()),
 		KitchenItems:    len(req.GetKitchenItems()),
@@ -178,8 +171,8 @@ func (s *counterServer) PlaceOrder(
 
 	err = ch.PublishWithContext(
 		ctx,
-		ordersExchange,
-		ordersRoutingKey,
+		event.OrdersExchange,
+		event.OrdersRoutingKey,
 		false,
 		false,
 		amqp.Publishing{
@@ -191,7 +184,7 @@ func (s *counterServer) PlaceOrder(
 		return nil, fmt.Errorf("publish order event: %w", err)
 	}
 
-	s.l.Info("published event to %s (%s): %s", ordersExchange, ordersRoutingKey, body)
+	s.l.Info("published event to %s (%s): %s", event.OrdersExchange, event.OrdersRoutingKey, body)
 
 	return &counterv1.PlaceOrderResponse{}, nil
 }

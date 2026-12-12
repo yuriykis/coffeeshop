@@ -9,12 +9,11 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 
 	"github.com/yuriykis/coffeeshop/internal/barista/config"
+	"github.com/yuriykis/coffeeshop/internal/event"
 	"github.com/yuriykis/coffeeshop/pkg/logger"
 )
 
 const (
-	ordersExchange     = "orders_topic"
-	ordersBindingKey   = "orders.placed"
 	baristaQueue       = "barista_orders"
 	rabbitRetryCount   = 5
 	rabbitRetryBackoff = 2 * time.Second
@@ -74,7 +73,7 @@ func (a *App) Run(ctx context.Context) error {
 		return fmt.Errorf("consume %s: %w", baristaQueue, err)
 	}
 
-	a.l.Info("waiting for messages on %s (%s -> %s)", baristaQueue, ordersExchange, ordersBindingKey)
+	a.l.Info("waiting for messages on %s (%s -> %s)", baristaQueue, event.OrdersExchange, event.OrdersRoutingKey)
 
 	for msg := range msgs {
 		a.handleDelivery(&msg)
@@ -114,7 +113,7 @@ func (a *App) connectToRabbit(ctx context.Context) (*amqp.Connection, error) {
 
 func setupQueue(ch *amqp.Channel) error {
 	err := ch.ExchangeDeclare(
-		ordersExchange,
+		event.OrdersExchange,
 		"topic",
 		true,
 		false,
@@ -123,7 +122,7 @@ func setupQueue(ch *amqp.Channel) error {
 		nil,
 	)
 	if err != nil {
-		return fmt.Errorf("declare exchange %s: %w", ordersExchange, err)
+		return fmt.Errorf("declare exchange %s: %w", event.OrdersExchange, err)
 	}
 
 	_, err = ch.QueueDeclare(
@@ -140,26 +139,20 @@ func setupQueue(ch *amqp.Channel) error {
 
 	err = ch.QueueBind(
 		baristaQueue,
-		ordersBindingKey,
-		ordersExchange,
+		event.OrdersRoutingKey,
+		event.OrdersExchange,
 		false,
 		nil,
 	)
 	if err != nil {
-		return fmt.Errorf("bind queue %s to %s (%s): %w", baristaQueue, ordersExchange, ordersBindingKey, err)
+		return fmt.Errorf("bind queue %s to %s (%s): %w", baristaQueue, event.OrdersExchange, event.OrdersRoutingKey, err)
 	}
 
 	return nil
 }
 
-type orderPlacedEvent struct {
-	LoyaltyMemberID string `json:"loyalty_member_id"`
-	BaristaItems    int    `json:"barista_items"`
-	KitchenItems    int    `json:"kitchen_items"`
-}
-
 func (a *App) handleDelivery(msg *amqp.Delivery) {
-	var ev orderPlacedEvent
+	var ev event.OrderPlaced
 
 	err := json.Unmarshal(msg.Body, &ev)
 	if err != nil {

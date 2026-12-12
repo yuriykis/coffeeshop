@@ -1,4 +1,8 @@
-.PHONY: product counter barista up down build lint fmt clean
+-include .env
+
+COUNTER_DB_URL ?= postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:5432/$(POSTGRES_DB)?sslmode=disable&x-migrations-table=counter_schema_migrations
+
+.PHONY: product counter barista up down migrate-up migrate-down build lint fmt clean
 
 product:
 	go run ./cmd/product
@@ -14,6 +18,12 @@ up:
 
 down:
 	docker compose down
+
+migrate-up:
+	migrate -path internal/counter/db/migrations -database "$(COUNTER_DB_URL)" up
+
+migrate-down:
+	migrate -path internal/counter/db/migrations -database "$(COUNTER_DB_URL)" down 1
 
 build:
 	go build -o bin/product ./cmd/product

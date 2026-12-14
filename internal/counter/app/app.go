@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/yuriykis/coffeeshop/internal/counter/config"
+	"github.com/yuriykis/coffeeshop/internal/counter/repo"
 	"github.com/yuriykis/coffeeshop/internal/event"
 	"github.com/yuriykis/coffeeshop/pkg/logger"
 	counterv1 "github.com/yuriykis/coffeeshop/proto/counter/v1"
@@ -78,6 +79,7 @@ func (a *App) Run(ctx context.Context) error {
 		ctx,
 		conn,
 		productv1.NewProductServiceClient(productConn),
+		repo.NewOrderRepo(pool),
 	)
 }
 
@@ -85,6 +87,7 @@ func (a *App) serveGRPC(
 	ctx context.Context,
 	rabbitConn *amqp.Connection,
 	productClient productv1.ProductServiceClient,
+	orderRepo orderRepository,
 ) error {
 	addr := net.JoinHostPort(a.cfg.Host, a.cfg.Port)
 
@@ -98,6 +101,7 @@ func (a *App) serveGRPC(
 		l:             a.l,
 		rabbitConn:    rabbitConn,
 		productClient: productClient,
+		orderRepo:     orderRepo,
 	})
 
 	go func() {

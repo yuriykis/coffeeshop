@@ -18,20 +18,33 @@ import (
 	productv1 "github.com/yuriykis/coffeeshop/proto/product/v1"
 )
 
+type orderRepository interface {
+	Create(ctx context.Context, order *entity.Order) error
+	GetAll(ctx context.Context) ([]*entity.Order, error)
+}
+
 type counterServer struct {
 	counterv1.UnimplementedCounterServiceServer
 
 	l             *logger.Logger
 	rabbitConn    *amqp.Connection
 	productClient productv1.ProductServiceClient
+	orderRepo     orderRepository
 }
 
 func (s *counterServer) GetListOrderFulfillment(
-	_ context.Context, _ *counterv1.GetListOrderFulfillmentRequest,
+	ctx context.Context, _ *counterv1.GetListOrderFulfillmentRequest,
 ) (*counterv1.GetListOrderFulfillmentResponse, error) {
 	s.l.Info("gRPC: GetListOrderFulfillment")
 
-	return &counterv1.GetListOrderFulfillmentResponse{}, nil
+	orders, err := s.orderRepo.GetAll(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list orders: %w", err)
+	}
+
+	return &counterv1.GetListOrderFulfillmentResponse{
+		Orders: ordersToProto(orders),
+	}, nil
 }
 
 func (s *counterServer) PlaceOrder(
@@ -44,6 +57,11 @@ func (s *counterServer) PlaceOrder(
 		return nil, err
 	}
 
+	err = s.orderRepo.Create(ctx, order)
+	if err != nil {
+		return nil, fmt.Errorf("create order: %w", err)
+	}
+
 	s.l.Info("order created: id=%s items=%d", order.ID, len(order.LineItems))
 
 	err = s.publishBaristaEvents(ctx, order)
@@ -52,6 +70,32 @@ func (s *counterServer) PlaceOrder(
 	}
 
 	return &counterv1.PlaceOrderResponse{}, nil
+}
+
+func ordersToProto(orders []*entity.Order) []*counterv1.OrderDto {
+	dtos := make([]*counterv1.OrderDto, 0, len(orders))
+
+	for _, order := range orders {
+		items := make([]*counterv1.LineItemDto, 0, len(order.LineItems))
+		for _, item := range order.LineItems {
+			items = append(items, &counterv1.LineItemDto{
+				ItemType:       item.ItemType,
+				Name:           item.Name,
+				Price:          item.Price,
+				ItemStatus:     item.ItemStatus,
+				IsBaristaOrder: item.IsBaristaOrder,
+			})
+		}
+
+		dtos = append(dtos, &counterv1.OrderDto{
+			OrderSource:     order.OrderSource,
+			LoyaltyMemberId: order.LoyaltyMemberID.String(),
+			OrderStatus:     order.OrderStatus,
+			LineItems:       items,
+		})
+	}
+
+	return dtos
 }
 
 func (s *counterServer) buildOrder(

@@ -76,12 +76,25 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}()
 
-	return a.serveGRPC(
-		ctx,
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	consumerDone, err := a.startOrderUpConsumer(runCtx, conn)
+	if err != nil {
+		return err
+	}
+
+	err = a.serveGRPC(
+		runCtx,
 		conn,
 		productv1.NewProductServiceClient(productConn),
 		repo.NewOrderRepo(pool),
 	)
+
+	cancel()
+	<-consumerDone
+
+	return err
 }
 
 func (a *App) serveGRPC(

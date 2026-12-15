@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -17,6 +18,7 @@ const (
 	baristaQueue       = "barista_orders"
 	rabbitRetryCount   = 5
 	rabbitRetryBackoff = 2 * time.Second
+	prepDuration       = 2 * time.Second
 )
 
 type App struct {
@@ -43,23 +45,26 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}()
 
-	ch, err := conn.Channel()
+	consumeCh, err := conn.Channel()
 	if err != nil {
-		return fmt.Errorf("open rabbitmq channel: %w", err)
+		return fmt.Errorf("open rabbitmq consumer channel: %w", err)
 	}
 
-	defer func() {
-		if closeErr := ch.Close(); closeErr != nil {
-			a.l.Error("close rabbitmq channel: %s", closeErr)
-		}
-	}()
+	defer a.closeChannel(consumeCh, "consumer")
 
-	err = setupQueue(ch)
+	pubCh, err := conn.Channel()
+	if err != nil {
+		return fmt.Errorf("open rabbitmq publisher channel: %w", err)
+	}
+
+	defer a.closeChannel(pubCh, "publisher")
+
+	err = setupQueue(consumeCh)
 	if err != nil {
 		return err
 	}
 
-	msgs, err := ch.ConsumeWithContext(
+	msgs, err := consumeCh.ConsumeWithContext(
 		ctx,
 		baristaQueue,
 		"",
@@ -81,12 +86,18 @@ func (a *App) Run(ctx context.Context) error {
 	)
 
 	for msg := range msgs {
-		a.handleDelivery(&msg)
+		a.handleDelivery(ctx, pubCh, &msg)
 	}
 
 	a.l.Info("shutting down")
 
 	return nil
+}
+
+func (a *App) closeChannel(ch *amqp.Channel, role string) {
+	if err := ch.Close(); err != nil {
+		a.l.Error("close rabbitmq %s channel: %s", role, err)
+	}
 }
 
 func (a *App) connectToRabbit(ctx context.Context) (*amqp.Connection, error) {
@@ -171,16 +182,16 @@ func setupQueue(ch *amqp.Channel) error {
 	return nil
 }
 
-func (a *App) handleDelivery(msg *amqp.Delivery) {
+func (a *App) handleDelivery(
+	ctx context.Context,
+	pubCh *amqp.Channel,
+	msg *amqp.Delivery,
+) {
 	var ev event.BaristaOrdered
 
-	err := json.Unmarshal(msg.Body, &ev)
-	if err != nil {
+	if err := json.Unmarshal(msg.Body, &ev); err != nil {
 		a.l.Error("unmarshal event (%s): %s", msg.RoutingKey, err)
-
-		if nackErr := msg.Nack(false, false); nackErr != nil {
-			a.l.Error("nack message: %s", nackErr)
-		}
+		a.nack(msg, false)
 
 		return
 	}
@@ -190,7 +201,85 @@ func (a *App) handleDelivery(msg *amqp.Delivery) {
 		msg.RoutingKey, ev.OrderID, ev.LineItemID, ev.Name, ev.Price,
 	)
 
+	if err := prepareDrink(ctx); err != nil {
+		a.nack(msg, true)
+
+		return
+	}
+
+	if err := a.publishOrderUp(ctx, pubCh, &ev); err != nil {
+		if !errors.Is(err, context.Canceled) {
+			a.l.Error(
+				"publish order up: order_id=%s line_item_id=%s: %s",
+				ev.OrderID, ev.LineItemID, err,
+			)
+		}
+
+		a.nack(msg, true)
+
+		return
+	}
+
 	if ackErr := msg.Ack(false); ackErr != nil {
 		a.l.Error("ack message: %s", ackErr)
+	}
+}
+
+func prepareDrink(ctx context.Context) error {
+	timer := time.NewTimer(prepDuration)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func (a *App) publishOrderUp(
+	ctx context.Context,
+	ch *amqp.Channel,
+	ev *event.BaristaOrdered,
+) error {
+	body, err := json.Marshal(event.OrderUp{
+		OrderID:    ev.OrderID,
+		LineItemID: ev.LineItemID,
+		ItemType:   ev.ItemType,
+		Name:       ev.Name,
+	})
+	if err != nil {
+		return fmt.Errorf("marshal order up event: %w", err)
+	}
+
+	err = ch.PublishWithContext(
+		ctx,
+		event.OrdersExchange,
+		event.OrderUpRoutingKey,
+		false,
+		false,
+		amqp.Publishing{
+			ContentType: "application/json",
+			Body:        body,
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("publish to %s (%s): %w",
+			event.OrdersExchange, event.OrderUpRoutingKey, err)
+	}
+
+	a.l.Info(
+		"published event to %s (%s): %s",
+		event.OrdersExchange,
+		event.OrderUpRoutingKey,
+		body,
+	)
+
+	return nil
+}
+
+func (a *App) nack(msg *amqp.Delivery, requeue bool) {
+	if nackErr := msg.Nack(false, requeue); nackErr != nil {
+		a.l.Error("nack message: %s", nackErr)
 	}
 }

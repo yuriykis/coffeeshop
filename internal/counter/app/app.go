@@ -20,6 +20,7 @@ import (
 )
 
 const (
+	counterQueue     = "counter_orders"
 	connRetryCount   = 5
 	connRetryBackoff = 2 * time.Second
 )
@@ -56,7 +57,7 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}()
 
-	err = declareExchange(conn)
+	err = setupRabbitMQ(conn)
 	if err != nil {
 		return err
 	}
@@ -202,7 +203,7 @@ func waitRetry(ctx context.Context) error {
 	}
 }
 
-func declareExchange(conn *amqp.Connection) error {
+func setupRabbitMQ(conn *amqp.Connection) error {
 	ch, err := conn.Channel()
 	if err != nil {
 		return fmt.Errorf("open rabbitmq channel: %w", err)
@@ -221,6 +222,35 @@ func declareExchange(conn *amqp.Connection) error {
 	)
 	if err != nil {
 		return fmt.Errorf("declare exchange %s: %w", event.OrdersExchange, err)
+	}
+
+	_, err = ch.QueueDeclare(
+		counterQueue,
+		true,
+		false,
+		false,
+		false,
+		nil,
+	)
+	if err != nil {
+		return fmt.Errorf("declare queue %s: %w", counterQueue, err)
+	}
+
+	err = ch.QueueBind(
+		counterQueue,
+		event.OrderUpRoutingKey,
+		event.OrdersExchange,
+		false,
+		nil,
+	)
+	if err != nil {
+		return fmt.Errorf(
+			"bind queue %s to %s (%s): %w",
+			counterQueue,
+			event.OrdersExchange,
+			event.OrderUpRoutingKey,
+			err,
+		)
 	}
 
 	return nil

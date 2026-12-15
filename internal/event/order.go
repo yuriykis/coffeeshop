@@ -9,6 +9,7 @@ import (
 const (
 	OrdersExchange           = "orders_topic"
 	BaristaOrderedRoutingKey = "orders.barista"
+	OrderUpRoutingKey        = "orders.up"
 )
 
 type BaristaOrdered struct {

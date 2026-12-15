@@ -37,7 +37,45 @@ const (
 			is_barista_order
 		FROM "order".line_items
 		ORDER BY created ASC`
+
+	lockOrderQuery = `
+		SELECT 1
+		FROM "order".orders
+		WHERE id = $1
+		FOR UPDATE`
+
+	updateLineItemStatusQuery = `
+		UPDATE "order".line_items
+		SET item_status = $1, updated = now()
+		WHERE id = $2 AND order_id = $3`
+
+	fulfillOrderIfReadyQuery = `
+		UPDATE "order".orders
+		SET order_status = $1, updated = now()
+		WHERE id = $2
+			AND NOT EXISTS (
+				SELECT 1
+				FROM "order".line_items
+				WHERE order_id = $2
+					AND item_status <> $1
+			)`
 )
+
+// LineItemNotFoundError is returned when a line item does not exist for an
+// order.
+type LineItemNotFoundError struct {
+	OrderID    uuid.UUID
+	LineItemID uuid.UUID
+}
+
+// Error implements the error interface.
+func (e *LineItemNotFoundError) Error() string {
+	return fmt.Sprintf(
+		"line item %s not found in order %s",
+		e.LineItemID,
+		e.OrderID,
+	)
+}
 
 // OrderRepo persists orders and their line items in PostgreSQL.
 type OrderRepo struct {
@@ -50,41 +88,14 @@ func NewOrderRepo(pool *pgxpool.Pool) *OrderRepo {
 }
 
 // Create stores an order and all of its line items in a single transaction.
-func (r *OrderRepo) Create(
-	ctx context.Context,
-	order *entity.Order,
-) (retErr error) {
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin transaction: %w", err)
-	}
-
-	defer func() {
-		rbErr := tx.Rollback(ctx)
-		if rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
-			retErr = errors.Join(
-				retErr,
-				fmt.Errorf("rollback transaction: %w", rbErr),
-			)
+func (r *OrderRepo) Create(ctx context.Context, order *entity.Order) error {
+	return r.withTx(ctx, func(tx pgx.Tx) error {
+		if err := insertOrder(ctx, tx, order); err != nil {
+			return err
 		}
-	}()
 
-	err = insertOrder(ctx, tx, order)
-	if err != nil {
-		return err
-	}
-
-	err = insertLineItems(ctx, tx, order.ID, order.LineItems)
-	if err != nil {
-		return err
-	}
-
-	err = tx.Commit(ctx)
-	if err != nil {
-		return fmt.Errorf("commit transaction: %w", err)
-	}
-
-	return nil
+		return insertLineItems(ctx, tx, order.ID, order.LineItems)
+	})
 }
 
 // GetAll returns all stored orders with their line items ordered by creation
@@ -105,6 +116,86 @@ func (r *OrderRepo) GetAll(ctx context.Context) ([]*entity.Order, error) {
 	}
 
 	return orders, nil
+}
+
+// FulfillLineItem marks a line item as fulfilled and marks its parent order as
+// fulfilled once all of the order's line items are fulfilled.
+func (r *OrderRepo) FulfillLineItem(
+	ctx context.Context,
+	orderID, lineItemID uuid.UUID,
+) error {
+	return r.withTx(ctx, func(tx pgx.Tx) error {
+		return fulfillLineItemTx(ctx, tx, orderID, lineItemID)
+	})
+}
+
+func (r *OrderRepo) withTx(
+	ctx context.Context,
+	fn func(pgx.Tx) error,
+) (retErr error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+
+	defer func() {
+		rbErr := tx.Rollback(ctx)
+		if rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
+			retErr = errors.Join(
+				retErr,
+				fmt.Errorf("rollback transaction: %w", rbErr),
+			)
+		}
+	}()
+
+	err = fn(tx)
+	if err != nil {
+		return err
+	}
+
+	err = tx.Commit(ctx)
+	if err != nil {
+		return fmt.Errorf("commit transaction: %w", err)
+	}
+
+	return nil
+}
+
+func fulfillLineItemTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	orderID, lineItemID uuid.UUID,
+) error {
+	fulfilled := int32(commonv1.Status_STATUS_FULFILLED)
+
+	if _, err := tx.Exec(ctx, lockOrderQuery, orderID); err != nil {
+		return fmt.Errorf("lock order %s: %w", orderID, err)
+	}
+
+	tag, err := tx.Exec(
+		ctx,
+		updateLineItemStatusQuery,
+		fulfilled,
+		lineItemID,
+		orderID,
+	)
+	if err != nil {
+		return fmt.Errorf("update line item %s: %w", lineItemID, err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return &LineItemNotFoundError{
+			OrderID:    orderID,
+			LineItemID: lineItemID,
+		}
+	}
+
+	_, err = tx.Exec(ctx, fulfillOrderIfReadyQuery, fulfilled, orderID)
+	if err != nil {
+		return fmt.Errorf("update order %s: %w", orderID, err)
+	}
+
+	return nil
 }
 
 func insertOrder(

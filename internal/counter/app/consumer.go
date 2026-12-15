@@ -3,17 +3,34 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
+	"github.com/google/uuid"
 	amqp "github.com/rabbitmq/amqp091-go"
 
+	"github.com/yuriykis/coffeeshop/internal/counter/repo"
 	"github.com/yuriykis/coffeeshop/internal/event"
+	"github.com/yuriykis/coffeeshop/pkg/logger"
 )
 
-func (a *App) startOrderUpConsumer(
+type lineItemFulfiller interface {
+	FulfillLineItem(ctx context.Context, orderID, lineItemID uuid.UUID) error
+}
+
+type orderUpConsumer struct {
+	l         *logger.Logger
+	ch        *amqp.Channel
+	msgs      <-chan amqp.Delivery
+	orderRepo lineItemFulfiller
+}
+
+func newOrderUpConsumer(
 	ctx context.Context,
+	l *logger.Logger,
 	conn *amqp.Connection,
-) (<-chan struct{}, error) {
+	orderRepo lineItemFulfiller,
+) (*orderUpConsumer, error) {
 	ch, err := conn.Channel()
 	if err != nil {
 		return nil, fmt.Errorf("open rabbitmq consumer channel: %w", err)
@@ -31,57 +48,96 @@ func (a *App) startOrderUpConsumer(
 	)
 	if err != nil {
 		if closeErr := ch.Close(); closeErr != nil {
-			a.l.Error("close rabbitmq consumer channel: %s", closeErr)
+			l.Error("close rabbitmq consumer channel: %s", closeErr)
 		}
 
 		return nil, fmt.Errorf("consume %s: %w", counterQueue, err)
 	}
 
-	a.l.Info(
+	return &orderUpConsumer{
+		l:         l,
+		ch:        ch,
+		msgs:      msgs,
+		orderRepo: orderRepo,
+	}, nil
+}
+
+func (c *orderUpConsumer) run(ctx context.Context) {
+	defer func() {
+		if closeErr := c.ch.Close(); closeErr != nil {
+			c.l.Error("close rabbitmq consumer channel: %s", closeErr)
+		}
+	}()
+
+	c.l.Info(
 		"waiting for messages on %s (%s -> %s)",
 		counterQueue,
 		event.OrdersExchange,
 		event.OrderUpRoutingKey,
 	)
 
-	done := make(chan struct{})
-
-	go func() {
-		defer close(done)
-		defer func() {
-			if closeErr := ch.Close(); closeErr != nil {
-				a.l.Error("close rabbitmq consumer channel: %s", closeErr)
-			}
-		}()
-
-		for msg := range msgs {
-			a.handleOrderUpDelivery(&msg)
-		}
-	}()
-
-	return done, nil
+	for msg := range c.msgs {
+		c.handleDelivery(ctx, &msg)
+	}
 }
 
-func (a *App) handleOrderUpDelivery(msg *amqp.Delivery) {
+func (c *orderUpConsumer) handleDelivery(
+	ctx context.Context,
+	msg *amqp.Delivery,
+) {
 	var ev event.OrderUp
 
-	err := json.Unmarshal(msg.Body, &ev)
-	if err != nil {
-		a.l.Error("unmarshal event (%s): %s", msg.RoutingKey, err)
-
-		if nackErr := msg.Nack(false, false); nackErr != nil {
-			a.l.Error("nack message: %s", nackErr)
-		}
+	if err := json.Unmarshal(msg.Body, &ev); err != nil {
+		c.l.Error("unmarshal event (%s): %s", msg.RoutingKey, err)
+		c.nack(msg, false)
 
 		return
 	}
 
-	a.l.Info(
-		"received event (%s): order_id=%s line_item_id=%s name=%s",
+	if err := c.orderRepo.FulfillLineItem(
+		ctx,
+		ev.OrderID,
+		ev.LineItemID,
+	); err != nil {
+		c.handleFulfillError(msg, &ev, err)
+
+		return
+	}
+
+	c.l.Info(
+		"fulfilled line item (%s): order_id=%s line_item_id=%s name=%s",
 		msg.RoutingKey, ev.OrderID, ev.LineItemID, ev.Name,
 	)
 
 	if ackErr := msg.Ack(false); ackErr != nil {
-		a.l.Error("ack message: %s", ackErr)
+		c.l.Error("ack message: %s", ackErr)
+	}
+}
+
+func (c *orderUpConsumer) handleFulfillError(
+	msg *amqp.Delivery,
+	ev *event.OrderUp,
+	err error,
+) {
+	if notFound, ok := errors.AsType[*repo.LineItemNotFoundError](err); ok {
+		c.l.Warn("discarding event (%s): %s", msg.RoutingKey, notFound)
+		c.nack(msg, false)
+
+		return
+	}
+
+	if !errors.Is(err, context.Canceled) {
+		c.l.Error(
+			"fulfill line item (%s): order_id=%s line_item_id=%s: %s",
+			msg.RoutingKey, ev.OrderID, ev.LineItemID, err,
+		)
+	}
+
+	c.nack(msg, true)
+}
+
+func (c *orderUpConsumer) nack(msg *amqp.Delivery, requeue bool) {
+	if nackErr := msg.Nack(false, requeue); nackErr != nil {
+		c.l.Error("nack message: %s", nackErr)
 	}
 }

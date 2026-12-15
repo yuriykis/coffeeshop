@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -57,7 +58,7 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}()
 
-	err = setupRabbitMQ(conn)
+	err = a.setupRabbitMQ(conn)
 	if err != nil {
 		return err
 	}
@@ -76,23 +77,30 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}()
 
+	orderRepo := repo.NewOrderRepo(pool)
+
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	consumerDone, err := a.startOrderUpConsumer(runCtx, conn)
+	consumer, err := newOrderUpConsumer(runCtx, a.l, conn, orderRepo)
 	if err != nil {
 		return err
 	}
+
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		consumer.run(runCtx)
+	})
 
 	err = a.serveGRPC(
 		runCtx,
 		conn,
 		productv1.NewProductServiceClient(productConn),
-		repo.NewOrderRepo(pool),
+		orderRepo,
 	)
 
 	cancel()
-	<-consumerDone
+	wg.Wait()
 
 	return err
 }
@@ -118,11 +126,11 @@ func (a *App) serveGRPC(
 		orderRepo:     orderRepo,
 	})
 
-	go func() {
-		<-ctx.Done()
+	stop := context.AfterFunc(ctx, func() {
 		a.l.Info("shutting down")
 		srv.GracefulStop()
-	}()
+	})
+	defer stop()
 
 	a.l.Info("grpc server start at %s", lis.Addr())
 
@@ -216,13 +224,17 @@ func waitRetry(ctx context.Context) error {
 	}
 }
 
-func setupRabbitMQ(conn *amqp.Connection) error {
+func (a *App) setupRabbitMQ(conn *amqp.Connection) error {
 	ch, err := conn.Channel()
 	if err != nil {
 		return fmt.Errorf("open rabbitmq channel: %w", err)
 	}
 
-	defer func() { _ = ch.Close() }()
+	defer func() {
+		if closeErr := ch.Close(); closeErr != nil {
+			a.l.Error("close rabbitmq channel: %s", closeErr)
+		}
+	}()
 
 	err = ch.ExchangeDeclare(
 		event.OrdersExchange,

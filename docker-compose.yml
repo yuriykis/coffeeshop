@@ -85,5 +85,21 @@ services:
     networks:
       - coffeeshop-network
 
+  proxy:
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile-proxy
+    container_name: proxy
+    image: coffeeshop-proxy
+    environment:
+      APP_NAME: "proxy-service in docker"
+    ports:
+      - 8080:8080
+    depends_on:
+      - product
+      - counter
+    networks:
+      - coffeeshop-network
+
 networks:
   coffeeshop-network:

@@ -8,3 +8,9 @@ http:
 
 logger:
   log_level: "debug"
+
+product_client:
+  url: "localhost:5001"
+
+counter_client:
+  url: "localhost:5002"

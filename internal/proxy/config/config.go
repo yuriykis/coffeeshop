@@ -7,9 +7,11 @@ import (
 )
 
 type Config struct {
-	App  `yaml:"app"`
-	HTTP `yaml:"http"`
-	Log  `yaml:"logger"`
+	App           `yaml:"app"`
+	HTTP          `yaml:"http"`
+	Log           `yaml:"logger"`
+	ProductClient ProductClient `yaml:"product_client"`
+	CounterClient CounterClient `yaml:"counter_client"`
 }
 
 type App struct {
@@ -24,6 +26,14 @@ type HTTP struct {
 
 type Log struct {
 	Level string `env-required:"true" yaml:"log_level" env:"LOG_LEVEL"`
+}
+
+type ProductClient struct {
+	URL string `env-required:"true" yaml:"url" env:"PRODUCT_CLIENT_URL"`
+}
+
+type CounterClient struct {
+	URL string `env-required:"true" yaml:"url" env:"COUNTER_CLIENT_URL"`
 }
 
 func NewConfig() (*Config, error) {

@@ -8,6 +8,7 @@ package productv1
 
 import (
 	v1 "github.com/yuriykis/coffeeshop/proto/common/v1"
+	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -255,7 +256,7 @@ var File_product_v1_product_proto protoreflect.FileDescriptor
 const file_product_v1_product_proto_rawDesc = "" +
 	"\n" +
 	"\x18product/v1/product.proto\x12\n" +
-	"product.v1\x1a\x16common/v1/common.proto\"\x15\n" +
+	"product.v1\x1a\x16common/v1/common.proto\x1a\x1cgoogle/api/annotations.proto\"\x15\n" +
 	"\x13GetItemTypesRequest\">\n" +
 	"\x14GetItemTypesResponse\x12&\n" +
 	"\x05items\x18\x01 \x03(\v2\x10.product.v1.ItemR\x05items\"K\n" +
@@ -267,10 +268,10 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\x04Item\x12'\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x13.common.v1.ItemTypeR\x04type\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
-	"\x05price\x18\x03 \x01(\x01R\x05price2\xbc\x01\n" +
-	"\x0eProductService\x12Q\n" +
-	"\fGetItemTypes\x12\x1f.product.v1.GetItemTypesRequest\x1a .product.v1.GetItemTypesResponse\x12W\n" +
-	"\x0eGetItemsByType\x12!.product.v1.GetItemsByTypeRequest\x1a\".product.v1.GetItemsByTypeResponseB;Z9github.com/yuriykis/coffeeshop/proto/product/v1;productv1b\x06proto3"
+	"\x05price\x18\x03 \x01(\x01R\x05price2\xf8\x01\n" +
+	"\x0eProductService\x12m\n" +
+	"\fGetItemTypes\x12\x1f.product.v1.GetItemTypesRequest\x1a .product.v1.GetItemTypesResponse\"\x1a\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/api/item-types\x12w\n" +
+	"\x0eGetItemsByType\x12!.product.v1.GetItemsByTypeRequest\x1a\".product.v1.GetItemsByTypeResponse\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/api/items-by-typesB;Z9github.com/yuriykis/coffeeshop/proto/product/v1;productv1b\x06proto3"
 
 var (
 	file_product_v1_product_proto_rawDescOnce sync.Once

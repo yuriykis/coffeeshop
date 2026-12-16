@@ -8,6 +8,7 @@ package counterv1
 
 import (
 	v1 "github.com/yuriykis/coffeeshop/proto/common/v1"
+	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -416,7 +417,7 @@ var File_counter_v1_counter_proto protoreflect.FileDescriptor
 const file_counter_v1_counter_proto_rawDesc = "" +
 	"\n" +
 	"\x18counter/v1/counter.proto\x12\n" +
-	"counter.v1\x1a\x16common/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\" \n" +
+	"counter.v1\x1a\x16common/v1/common.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\" \n" +
 	"\x1eGetListOrderFulfillmentRequest\"O\n" +
 	"\x1fGetListOrderFulfillmentResponse\x12,\n" +
 	"\x06orders\x18\x01 \x03(\v2\x14.counter.v1.OrderDtoR\x06orders\"\xdf\x01\n" +
@@ -442,11 +443,11 @@ const file_counter_v1_counter_proto_rawDesc = "" +
 	"\ttimestamp\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\"\x14\n" +
 	"\x12PlaceOrderResponse\"?\n" +
 	"\vCommandItem\x120\n" +
-	"\titem_type\x18\x01 \x01(\x0e2\x13.common.v1.ItemTypeR\bitemType2\xd1\x01\n" +
-	"\x0eCounterService\x12r\n" +
-	"\x17GetListOrderFulfillment\x12*.counter.v1.GetListOrderFulfillmentRequest\x1a+.counter.v1.GetListOrderFulfillmentResponse\x12K\n" +
+	"\titem_type\x18\x01 \x01(\x0e2\x13.common.v1.ItemTypeR\bitemType2\x85\x02\n" +
+	"\x0eCounterService\x12\x8a\x01\n" +
+	"\x17GetListOrderFulfillment\x12*.counter.v1.GetListOrderFulfillmentRequest\x1a+.counter.v1.GetListOrderFulfillmentResponse\"\x16\x82\xd3\xe4\x93\x02\x10\x12\x0e/v1/api/orders\x12f\n" +
 	"\n" +
-	"PlaceOrder\x12\x1d.counter.v1.PlaceOrderRequest\x1a\x1e.counter.v1.PlaceOrderResponseB;Z9github.com/yuriykis/coffeeshop/proto/counter/v1;counterv1b\x06proto3"
+	"PlaceOrder\x12\x1d.counter.v1.PlaceOrderRequest\x1a\x1e.counter.v1.PlaceOrderResponse\"\x19\x82\xd3\xe4\x93\x02\x13:\x01*\"\x0e/v1/api/ordersB;Z9github.com/yuriykis/coffeeshop/proto/counter/v1;counterv1b\x06proto3"
 
 var (
 	file_counter_v1_counter_proto_rawDescOnce sync.Once

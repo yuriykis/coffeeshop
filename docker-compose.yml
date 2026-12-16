@@ -93,6 +93,8 @@ services:
     image: coffeeshop-proxy
     environment:
       APP_NAME: "proxy-service in docker"
+      PRODUCT_CLIENT_URL: "product:5001"
+      COUNTER_CLIENT_URL: "counter:5002"
     ports:
       - 8080:8080
     depends_on:

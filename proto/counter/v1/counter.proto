@@ -3,13 +3,24 @@ syntax = "proto3";
 package counter.v1;
 
 import "common/v1/common.proto";
+import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/yuriykis/coffeeshop/proto/counter/v1;counterv1";
 
 service CounterService {
-  rpc GetListOrderFulfillment(GetListOrderFulfillmentRequest) returns (GetListOrderFulfillmentResponse);
-  rpc PlaceOrder(PlaceOrderRequest) returns (PlaceOrderResponse);
+  rpc GetListOrderFulfillment(GetListOrderFulfillmentRequest) returns (GetListOrderFulfillmentResponse) {
+    option (google.api.http) = {
+      get: "/v1/api/orders"
+    };
+  }
+
+  rpc PlaceOrder(PlaceOrderRequest) returns (PlaceOrderResponse) {
+    option (google.api.http) = {
+      post: "/v1/api/orders"
+      body: "*"
+    };
+  }
 }
 
 message GetListOrderFulfillmentRequest {}

@@ -1,0 +1,9 @@
+app:
+  name: "kitchen-service"
+  version: "1.0.0"
+
+logger:
+  log_level: "debug"
+
+rabbit_mq:
+  url: "amqp://guest:guest@localhost:5672/"

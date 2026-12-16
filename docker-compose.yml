@@ -71,5 +71,19 @@ services:
     networks:
       - coffeeshop-network
 
+  kitchen:
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile-kitchen
+    container_name: kitchen
+    image: coffeeshop-kitchen
+    environment:
+      APP_NAME: "kitchen-service in docker"
+      RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/"
+    depends_on:
+      - rabbitmq
+    networks:
+      - coffeeshop-network
+
 networks:
   coffeeshop-network:

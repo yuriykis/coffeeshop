@@ -64,7 +64,7 @@ func (s *counterServer) PlaceOrder(
 
 	s.l.Info("order created: id=%s items=%d", order.ID, len(order.LineItems))
 
-	err = s.publishBaristaEvents(ctx, order)
+	err = s.publishOrderEvents(ctx, order)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +190,7 @@ func appendLineItems(
 	}
 }
 
-func (s *counterServer) publishBaristaEvents(
+func (s *counterServer) publishOrderEvents(
 	ctx context.Context,
 	order *entity.Order,
 ) error {
@@ -205,44 +205,92 @@ func (s *counterServer) publishBaristaEvents(
 		}
 	}()
 
-	for _, item := range order.LineItems {
-		if !item.IsBaristaOrder {
-			continue
+	for i := range order.LineItems {
+		err = s.publishLineItemEvent(ctx, ch, order.ID, &order.LineItems[i])
+		if err != nil {
+			return err
 		}
+	}
 
+	return nil
+}
+
+type outboundEvent struct {
+	routingKey string
+	body       []byte
+}
+
+func (s *counterServer) publishLineItemEvent(
+	ctx context.Context,
+	ch *amqp.Channel,
+	orderID uuid.UUID,
+	item *entity.LineItem,
+) error {
+	ev, err := marshalLineItemEvent(orderID, item)
+	if err != nil {
+		return err
+	}
+
+	err = ch.PublishWithContext(
+		ctx,
+		event.OrdersExchange,
+		ev.routingKey,
+		false,
+		false,
+		amqp.Publishing{
+			ContentType: "application/json",
+			Body:        ev.body,
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("publish event (%s): %w", ev.routingKey, err)
+	}
+
+	s.l.Info(
+		"published event to %s (%s): %s",
+		event.OrdersExchange,
+		ev.routingKey,
+		ev.body,
+	)
+
+	return nil
+}
+
+func marshalLineItemEvent(
+	orderID uuid.UUID,
+	item *entity.LineItem,
+) (outboundEvent, error) {
+	if item.IsBaristaOrder {
 		body, err := json.Marshal(event.BaristaOrdered{
-			OrderID:    order.ID,
+			OrderID:    orderID,
 			LineItemID: item.ID,
 			ItemType:   item.ItemType,
 			Name:       item.Name,
 			Price:      item.Price,
 		})
 		if err != nil {
-			return fmt.Errorf("marshal barista event: %w", err)
+			return outboundEvent{}, fmt.Errorf("marshal barista event: %w", err)
 		}
 
-		err = ch.PublishWithContext(
-			ctx,
-			event.OrdersExchange,
-			event.BaristaOrderedRoutingKey,
-			false,
-			false,
-			amqp.Publishing{
-				ContentType: "application/json",
-				Body:        body,
-			},
-		)
-		if err != nil {
-			return fmt.Errorf("publish barista event: %w", err)
-		}
-
-		s.l.Info(
-			"published event to %s (%s): %s",
-			event.OrdersExchange,
-			event.BaristaOrderedRoutingKey,
-			body,
-		)
+		return outboundEvent{
+			routingKey: event.BaristaOrderedRoutingKey,
+			body:       body,
+		}, nil
 	}
 
-	return nil
+	body, err := json.Marshal(event.KitchenOrdered{
+		OrderID:    orderID,
+		LineItemID: item.ID,
+		ItemType:   item.ItemType,
+		Name:       item.Name,
+		Price:      item.Price,
+	})
+	if err != nil {
+		return outboundEvent{}, fmt.Errorf("marshal kitchen event: %w", err)
+	}
+
+	return outboundEvent{
+		routingKey: event.KitchenOrderedRoutingKey,
+		body:       body,
+	}, nil
 }

@@ -2,7 +2,7 @@
 
 COUNTER_DB_URL ?= postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:5432/$(POSTGRES_DB)?sslmode=disable&x-migrations-table=counter_schema_migrations
 
-.PHONY: product counter barista up down migrate-up migrate-down build lint fmt clean
+.PHONY: product counter barista kitchen up down migrate-up migrate-down build lint fmt clean
 
 product:
 	go run ./cmd/product
@@ -12,6 +12,9 @@ counter:
 
 barista:
 	go run ./cmd/barista
+
+kitchen:
+	go run ./cmd/kitchen
 
 up:
 	docker compose up --build
@@ -29,6 +32,7 @@ build:
 	go build -o bin/product ./cmd/product
 	go build -o bin/counter ./cmd/counter
 	go build -o bin/barista ./cmd/barista
+	go build -o bin/kitchen ./cmd/kitchen
 
 lint:
 	golangci-lint run

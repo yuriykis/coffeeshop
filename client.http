@@ -1,4 +1,4 @@
-@host = http://localhost:5001
+@host = http://localhost:8080
 
 ###
 GET {{host}}/v1/api/item-types HTTP/1.1
@@ -7,3 +7,15 @@ content-type: application/json
 ###
 GET {{host}}/v1/api/items-by-types/1,2,3 HTTP/1.1
 content-type: application/json
+
+###
+POST {{host}}/v1/api/orders HTTP/1.1
+content-type: application/json
+
+{
+  "command_type": 1,
+  "order_source": 1,
+  "loyalty_member_id": "11111111-1111-1111-1111-111111111111",
+  "barista_items": [{ "item_type": 1 }],
+  "kitchen_items": [{ "item_type": 8 }]
+}

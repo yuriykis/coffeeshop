@@ -16,7 +16,7 @@ service ProductService {
 
   rpc GetItemsByType(GetItemsByTypeRequest) returns (GetItemsByTypeResponse) {
     option (google.api.http) = {
-      get: "/v1/api/items-by-types"
+      get: "/v1/api/items-by-types/{item_types}"
     };
   }
 }

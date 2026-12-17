@@ -268,10 +268,10 @@ const file_product_v1_product_proto_rawDesc = "" +
 	"\x04Item\x12'\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x13.common.v1.ItemTypeR\x04type\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
-	"\x05price\x18\x03 \x01(\x01R\x05price2\xf8\x01\n" +
+	"\x05price\x18\x03 \x01(\x01R\x05price2\x86\x02\n" +
 	"\x0eProductService\x12m\n" +
-	"\fGetItemTypes\x12\x1f.product.v1.GetItemTypesRequest\x1a .product.v1.GetItemTypesResponse\"\x1a\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/api/item-types\x12w\n" +
-	"\x0eGetItemsByType\x12!.product.v1.GetItemsByTypeRequest\x1a\".product.v1.GetItemsByTypeResponse\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/api/items-by-typesB;Z9github.com/yuriykis/coffeeshop/proto/product/v1;productv1b\x06proto3"
+	"\fGetItemTypes\x12\x1f.product.v1.GetItemTypesRequest\x1a .product.v1.GetItemTypesResponse\"\x1a\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/api/item-types\x12\x84\x01\n" +
+	"\x0eGetItemsByType\x12!.product.v1.GetItemsByTypeRequest\x1a\".product.v1.GetItemsByTypeResponse\"+\x82\xd3\xe4\x93\x02%\x12#/v1/api/items-by-types/{item_types}B;Z9github.com/yuriykis/coffeeshop/proto/product/v1;productv1b\x06proto3"
 
 var (
 	file_product_v1_product_proto_rawDescOnce sync.Once

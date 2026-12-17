@@ -8,6 +8,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/yuriykis/coffeeshop/internal/product/config"
+	"github.com/yuriykis/coffeeshop/internal/product/repo"
 	"github.com/yuriykis/coffeeshop/pkg/logger"
 	productv1 "github.com/yuriykis/coffeeshop/proto/product/v1"
 )
@@ -33,7 +34,10 @@ func (a *App) Run(ctx context.Context) error {
 	}
 
 	srv := grpc.NewServer()
-	productv1.RegisterProductServiceServer(srv, newProductServer(a.l))
+	productv1.RegisterProductServiceServer(
+		srv,
+		newProductServer(a.l, repo.NewProductRepo()),
+	)
 
 	go func() {
 		<-ctx.Done()

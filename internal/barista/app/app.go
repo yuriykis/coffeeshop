@@ -11,7 +11,7 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 
 	"github.com/yuriykis/coffeeshop/internal/barista/config"
-	"github.com/yuriykis/coffeeshop/internal/barista/entity"
+	"github.com/yuriykis/coffeeshop/internal/barista/eventhandlers"
 	"github.com/yuriykis/coffeeshop/internal/barista/repo"
 	"github.com/yuriykis/coffeeshop/internal/event"
 	"github.com/yuriykis/coffeeshop/pkg/logger"
@@ -21,11 +21,10 @@ const (
 	baristaQueue     = "barista_orders"
 	connRetryCount   = 5
 	connRetryBackoff = 2 * time.Second
-	prepDuration     = 2 * time.Second
 )
 
-type orderRepository interface {
-	Create(ctx context.Context, order *entity.BaristaOrder) error
+type baristaOrderedHandler interface {
+	Handle(ctx context.Context, ev event.BaristaOrdered) error
 }
 
 type App struct {
@@ -86,10 +85,14 @@ func (a *App) Run(ctx context.Context) error {
 		event.BaristaOrderedRoutingKey,
 	)
 
-	orderRepo := repo.NewOrderRepo(pool)
+	handler := eventhandlers.NewBaristaOrderedHandler(
+		a.l,
+		repo.NewOrderRepo(pool),
+		newOrderUpPublisher(a.l, pubCh),
+	)
 
 	for msg := range msgs {
-		a.handleDelivery(ctx, pubCh, orderRepo, &msg)
+		a.handleDelivery(ctx, handler, &msg)
 	}
 
 	a.l.Info("shutting down")
@@ -275,10 +278,11 @@ func setupQueue(ch *amqp.Channel) error {
 	return nil
 }
 
+// handleDelivery decodes a message, passes it to the handler and acks or
+// nacks it depending on the result.
 func (a *App) handleDelivery(
 	ctx context.Context,
-	pubCh *amqp.Channel,
-	orderRepo orderRepository,
+	handler baristaOrderedHandler,
 	msg *amqp.Delivery,
 ) {
 	var ev event.BaristaOrdered
@@ -290,34 +294,11 @@ func (a *App) handleDelivery(
 		return
 	}
 
-	a.l.Info(
-		"received event (%s): order_id=%s line_item_id=%s name=%s price=%.2f",
-		msg.RoutingKey, ev.OrderID, ev.LineItemID, ev.Name, ev.Price,
-	)
-
-	if err := prepareDrink(ctx); err != nil {
-		a.nack(msg, true)
-
-		return
-	}
-
-	order := entity.NewBaristaOrder(ev.ItemType, ev.Name, time.Now())
-
-	if err := orderRepo.Create(ctx, order); err != nil {
-		a.l.Error(
-			"save barista order: order_id=%s line_item_id=%s: %s",
-			ev.OrderID, ev.LineItemID, err,
-		)
-		a.nack(msg, true)
-
-		return
-	}
-
-	if err := a.publishOrderUp(ctx, pubCh, &ev); err != nil {
+	if err := handler.Handle(ctx, ev); err != nil {
 		if !errors.Is(err, context.Canceled) {
 			a.l.Error(
-				"publish order up: order_id=%s line_item_id=%s: %s",
-				ev.OrderID, ev.LineItemID, err,
+				"handle %s: order_id=%s line_item_id=%s: %s",
+				msg.RoutingKey, ev.OrderID, ev.LineItemID, err,
 			)
 		}
 
@@ -329,59 +310,6 @@ func (a *App) handleDelivery(
 	if ackErr := msg.Ack(false); ackErr != nil {
 		a.l.Error("ack message: %s", ackErr)
 	}
-}
-
-func prepareDrink(ctx context.Context) error {
-	timer := time.NewTimer(prepDuration)
-	defer timer.Stop()
-
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
-}
-
-func (a *App) publishOrderUp(
-	ctx context.Context,
-	ch *amqp.Channel,
-	ev *event.BaristaOrdered,
-) error {
-	body, err := json.Marshal(event.OrderUp{
-		OrderID:    ev.OrderID,
-		LineItemID: ev.LineItemID,
-		ItemType:   ev.ItemType,
-		Name:       ev.Name,
-	})
-	if err != nil {
-		return fmt.Errorf("marshal order up event: %w", err)
-	}
-
-	err = ch.PublishWithContext(
-		ctx,
-		event.OrdersExchange,
-		event.OrderUpRoutingKey,
-		false,
-		false,
-		amqp.Publishing{
-			ContentType: "application/json",
-			Body:        body,
-		},
-	)
-	if err != nil {
-		return fmt.Errorf("publish to %s (%s): %w",
-			event.OrdersExchange, event.OrderUpRoutingKey, err)
-	}
-
-	a.l.Info(
-		"published event to %s (%s): %s",
-		event.OrdersExchange,
-		event.OrderUpRoutingKey,
-		body,
-	)
-
-	return nil
 }
 
 func (a *App) nack(msg *amqp.Delivery, requeue bool) {

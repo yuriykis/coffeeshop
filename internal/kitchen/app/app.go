@@ -7,19 +7,25 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	amqp "github.com/rabbitmq/amqp091-go"
 
 	"github.com/yuriykis/coffeeshop/internal/event"
 	"github.com/yuriykis/coffeeshop/internal/kitchen/config"
+	"github.com/yuriykis/coffeeshop/internal/kitchen/eventhandlers"
+	"github.com/yuriykis/coffeeshop/internal/kitchen/repo"
 	"github.com/yuriykis/coffeeshop/pkg/logger"
 )
 
 const (
-	kitchenQueue       = "kitchen_orders"
-	rabbitRetryCount   = 5
-	rabbitRetryBackoff = 2 * time.Second
-	prepDuration       = 2 * time.Second
+	kitchenQueue     = "kitchen_orders"
+	connRetryCount   = 5
+	connRetryBackoff = 2 * time.Second
 )
+
+type kitchenOrderedHandler interface {
+	Handle(ctx context.Context, ev event.KitchenOrdered) error
+}
 
 type App struct {
 	l   *logger.Logger
@@ -30,10 +36,17 @@ func New(l *logger.Logger, cfg *config.Config) *App {
 	return &App{l: l, cfg: cfg}
 }
 
-// Run connects to RabbitMQ and consumes kitchen order events until ctx is
-// canceled.
+// Run connects to Postgres and applies pending migrations, connects to
+// RabbitMQ, then consumes order events until ctx is canceled.
 func (a *App) Run(ctx context.Context) error {
 	a.l.Info("Init %s %s", a.cfg.Name, a.cfg.Version)
+
+	pool, err := a.setupPostgres(ctx)
+	if err != nil {
+		return err
+	}
+
+	defer pool.Close()
 
 	conn, err := a.connectToRabbit(ctx)
 	if err != nil {
@@ -60,23 +73,9 @@ func (a *App) Run(ctx context.Context) error {
 
 	defer a.closeChannel(pubCh, "publisher")
 
-	err = setupQueue(consumeCh)
+	msgs, err := consume(ctx, consumeCh)
 	if err != nil {
 		return err
-	}
-
-	msgs, err := consumeCh.ConsumeWithContext(
-		ctx,
-		kitchenQueue,
-		"",
-		false,
-		false,
-		false,
-		false,
-		nil,
-	)
-	if err != nil {
-		return fmt.Errorf("consume %s: %w", kitchenQueue, err)
 	}
 
 	a.l.Info(
@@ -86,8 +85,14 @@ func (a *App) Run(ctx context.Context) error {
 		event.KitchenOrderedRoutingKey,
 	)
 
+	handler := eventhandlers.NewKitchenOrderedHandler(
+		a.l,
+		repo.NewOrderRepo(pool),
+		newOrderUpPublisher(a.l, pubCh),
+	)
+
 	for msg := range msgs {
-		a.handleDelivery(ctx, pubCh, &msg)
+		a.handleDelivery(ctx, handler, &msg)
 	}
 
 	a.l.Info("shutting down")
@@ -104,7 +109,7 @@ func (a *App) closeChannel(ch *amqp.Channel, role string) {
 func (a *App) connectToRabbit(ctx context.Context) (*amqp.Connection, error) {
 	var lastErr error
 
-	for attempt := range rabbitRetryCount {
+	for attempt := range connRetryCount {
 		conn, err := amqp.Dial(a.cfg.URL)
 		if err == nil {
 			a.l.Info("connected to rabbitmq")
@@ -116,25 +121,115 @@ func (a *App) connectToRabbit(ctx context.Context) (*amqp.Connection, error) {
 		a.l.Warn(
 			"rabbitmq not ready (attempt %d/%d): %s",
 			attempt+1,
-			rabbitRetryCount,
+			connRetryCount,
 			err,
 		)
 
-		timer := time.NewTimer(rabbitRetryBackoff)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-
-			return nil, fmt.Errorf("connect to rabbitmq: %w", ctx.Err())
-		case <-timer.C:
+		if err := waitRetry(ctx); err != nil {
+			return nil, fmt.Errorf("connect to rabbitmq: %w", err)
 		}
 	}
 
 	return nil, fmt.Errorf(
 		"connect to rabbitmq after %d attempts: %w",
-		rabbitRetryCount,
+		connRetryCount,
 		lastErr,
 	)
+}
+
+// setupPostgres connects to Postgres and applies pending migrations.
+func (a *App) setupPostgres(ctx context.Context) (*pgxpool.Pool, error) {
+	pool, err := a.connectToPostgres(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	err = a.migrate(pool)
+	if err != nil {
+		pool.Close()
+
+		return nil, err
+	}
+
+	return pool, nil
+}
+
+func (a *App) connectToPostgres(ctx context.Context) (*pgxpool.Pool, error) {
+	pool, err := pgxpool.New(ctx, a.cfg.Postgres.URL)
+	if err != nil {
+		return nil, fmt.Errorf("create postgres pool: %w", err)
+	}
+
+	var lastErr error
+
+	for attempt := range connRetryCount {
+		lastErr = pool.Ping(ctx)
+		if lastErr == nil {
+			a.l.Info("connected to postgres")
+
+			return pool, nil
+		}
+
+		a.l.Warn(
+			"postgres not ready (attempt %d/%d): %s",
+			attempt+1,
+			connRetryCount,
+			lastErr,
+		)
+
+		if err := waitRetry(ctx); err != nil {
+			pool.Close()
+
+			return nil, fmt.Errorf("connect to postgres: %w", err)
+		}
+	}
+
+	pool.Close()
+
+	return nil, fmt.Errorf(
+		"connect to postgres after %d attempts: %w",
+		connRetryCount,
+		lastErr,
+	)
+}
+
+func waitRetry(ctx context.Context) error {
+	timer := time.NewTimer(connRetryBackoff)
+	select {
+	case <-ctx.Done():
+		timer.Stop()
+
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+// consume declares the kitchen queue and starts consuming from it.
+func consume(
+	ctx context.Context,
+	ch *amqp.Channel,
+) (<-chan amqp.Delivery, error) {
+	err := setupQueue(ch)
+	if err != nil {
+		return nil, err
+	}
+
+	msgs, err := ch.ConsumeWithContext(
+		ctx,
+		kitchenQueue,
+		"",
+		false,
+		false,
+		false,
+		false,
+		nil,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("consume %s: %w", kitchenQueue, err)
+	}
+
+	return msgs, nil
 }
 
 func setupQueue(ch *amqp.Channel) error {
@@ -183,9 +278,11 @@ func setupQueue(ch *amqp.Channel) error {
 	return nil
 }
 
+// handleDelivery decodes a message, passes it to the handler and acks or
+// nacks it depending on the result.
 func (a *App) handleDelivery(
 	ctx context.Context,
-	pubCh *amqp.Channel,
+	handler kitchenOrderedHandler,
 	msg *amqp.Delivery,
 ) {
 	var ev event.KitchenOrdered
@@ -197,22 +294,11 @@ func (a *App) handleDelivery(
 		return
 	}
 
-	a.l.Info(
-		"received event (%s): order_id=%s line_item_id=%s name=%s price=%.2f",
-		msg.RoutingKey, ev.OrderID, ev.LineItemID, ev.Name, ev.Price,
-	)
-
-	if err := prepareFood(ctx); err != nil {
-		a.nack(msg, true)
-
-		return
-	}
-
-	if err := a.publishOrderUp(ctx, pubCh, &ev); err != nil {
+	if err := handler.Handle(ctx, ev); err != nil {
 		if !errors.Is(err, context.Canceled) {
 			a.l.Error(
-				"publish order up: order_id=%s line_item_id=%s: %s",
-				ev.OrderID, ev.LineItemID, err,
+				"handle %s: order_id=%s line_item_id=%s: %s",
+				msg.RoutingKey, ev.OrderID, ev.LineItemID, err,
 			)
 		}
 
@@ -224,59 +310,6 @@ func (a *App) handleDelivery(
 	if ackErr := msg.Ack(false); ackErr != nil {
 		a.l.Error("ack message: %s", ackErr)
 	}
-}
-
-func prepareFood(ctx context.Context) error {
-	timer := time.NewTimer(prepDuration)
-	defer timer.Stop()
-
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
-}
-
-func (a *App) publishOrderUp(
-	ctx context.Context,
-	ch *amqp.Channel,
-	ev *event.KitchenOrdered,
-) error {
-	body, err := json.Marshal(event.OrderUp{
-		OrderID:    ev.OrderID,
-		LineItemID: ev.LineItemID,
-		ItemType:   ev.ItemType,
-		Name:       ev.Name,
-	})
-	if err != nil {
-		return fmt.Errorf("marshal order up event: %w", err)
-	}
-
-	err = ch.PublishWithContext(
-		ctx,
-		event.OrdersExchange,
-		event.OrderUpRoutingKey,
-		false,
-		false,
-		amqp.Publishing{
-			ContentType: "application/json",
-			Body:        body,
-		},
-	)
-	if err != nil {
-		return fmt.Errorf("publish to %s (%s): %w",
-			event.OrdersExchange, event.OrderUpRoutingKey, err)
-	}
-
-	a.l.Info(
-		"published event to %s (%s): %s",
-		event.OrdersExchange,
-		event.OrderUpRoutingKey,
-		body,
-	)
-
-	return nil
 }
 
 func (a *App) nack(msg *amqp.Delivery, requeue bool) {

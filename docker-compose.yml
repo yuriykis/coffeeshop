@@ -81,7 +81,9 @@ services:
     environment:
       APP_NAME: "kitchen-service in docker"
       RABBITMQ_URL: "amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/"
+      POSTGRES_URL: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable"
     depends_on:
+      - postgres
       - rabbitmq
     networks:
       - coffeeshop-network

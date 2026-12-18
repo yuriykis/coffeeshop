@@ -11,3 +11,14 @@ sql:
         overrides:
           - db_type: "uuid"
             go_type: "github.com/google/uuid.UUID"
+  - engine: "postgresql"
+    schema: "internal/kitchen/db/migrations"
+    queries: "internal/kitchen/db/queries"
+    gen:
+      go:
+        package: "sqlc"
+        out: "internal/kitchen/db/sqlc"
+        sql_package: "pgx/v5"
+        overrides:
+          - db_type: "uuid"
+            go_type: "github.com/google/uuid.UUID"

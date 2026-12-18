@@ -11,6 +11,8 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 
 	"github.com/yuriykis/coffeeshop/internal/barista/config"
+	"github.com/yuriykis/coffeeshop/internal/barista/entity"
+	"github.com/yuriykis/coffeeshop/internal/barista/repo"
 	"github.com/yuriykis/coffeeshop/internal/event"
 	"github.com/yuriykis/coffeeshop/pkg/logger"
 )
@@ -21,6 +23,10 @@ const (
 	connRetryBackoff = 2 * time.Second
 	prepDuration     = 2 * time.Second
 )
+
+type orderRepository interface {
+	Create(ctx context.Context, order *entity.BaristaOrder) error
+}
 
 type App struct {
 	l   *logger.Logger
@@ -80,8 +86,10 @@ func (a *App) Run(ctx context.Context) error {
 		event.BaristaOrderedRoutingKey,
 	)
 
+	orderRepo := repo.NewOrderRepo(pool)
+
 	for msg := range msgs {
-		a.handleDelivery(ctx, pubCh, &msg)
+		a.handleDelivery(ctx, pubCh, orderRepo, &msg)
 	}
 
 	a.l.Info("shutting down")
@@ -253,6 +261,7 @@ func setupQueue(ch *amqp.Channel) error {
 func (a *App) handleDelivery(
 	ctx context.Context,
 	pubCh *amqp.Channel,
+	orderRepo orderRepository,
 	msg *amqp.Delivery,
 ) {
 	var ev event.BaristaOrdered
@@ -270,6 +279,18 @@ func (a *App) handleDelivery(
 	)
 
 	if err := prepareDrink(ctx); err != nil {
+		a.nack(msg, true)
+
+		return
+	}
+
+	order := entity.NewBaristaOrder(ev.ItemType, ev.Name, time.Now())
+
+	if err := orderRepo.Create(ctx, order); err != nil {
+		a.l.Error(
+			"save barista order: order_id=%s line_item_id=%s: %s",
+			ev.OrderID, ev.LineItemID, err,
+		)
 		a.nack(msg, true)
 
 		return

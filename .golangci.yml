@@ -63,6 +63,7 @@ linters:
             - github.com/rabbitmq/amqp091-go
             - github.com/google/uuid
             - github.com/jackc/pgx/v5
+            - github.com/golang-migrate/migrate/v4
             - github.com/grpc-ecosystem/grpc-gateway/v2
     dupl:
       threshold: 100

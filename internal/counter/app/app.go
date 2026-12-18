@@ -35,12 +35,13 @@ func New(l *logger.Logger, cfg *config.Config) *App {
 	return &App{l: l, cfg: cfg}
 }
 
-// Run connects to Postgres, RabbitMQ, and ProductService, then serves gRPC
+// Run connects to Postgres and applies pending migrations, connects to
+// RabbitMQ and ProductService, then serves gRPC
 // until ctx is canceled.
 func (a *App) Run(ctx context.Context) error {
 	a.l.Info("Init %s %s", a.cfg.Name, a.cfg.Version)
 
-	pool, err := a.connectToPostgres(ctx)
+	pool, err := a.setupPostgres(ctx)
 	if err != nil {
 		return err
 	}
@@ -140,6 +141,23 @@ func (a *App) serveGRPC(
 	}
 
 	return nil
+}
+
+// setupPostgres connects to Postgres and applies pending migrations.
+func (a *App) setupPostgres(ctx context.Context) (*pgxpool.Pool, error) {
+	pool, err := a.connectToPostgres(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	err = a.migrate(pool)
+	if err != nil {
+		pool.Close()
+
+		return nil, err
+	}
+
+	return pool, nil
 }
 
 func (a *App) connectToPostgres(ctx context.Context) (*pgxpool.Pool, error) {

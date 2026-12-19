@@ -14,6 +14,7 @@ import (
 
 	"github.com/yuriykis/coffeeshop/internal/counter/config"
 	"github.com/yuriykis/coffeeshop/internal/counter/repo"
+	"github.com/yuriykis/coffeeshop/internal/counter/usecase"
 	"github.com/yuriykis/coffeeshop/internal/event"
 	"github.com/yuriykis/coffeeshop/pkg/logger"
 	counterv1 "github.com/yuriykis/coffeeshop/proto/counter/v1"
@@ -64,12 +65,9 @@ func (a *App) Run(ctx context.Context) error {
 		return err
 	}
 
-	productConn, err := grpc.NewClient(
-		a.cfg.ProductClient.URL,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-	)
+	productConn, err := a.connectToProduct()
 	if err != nil {
-		return fmt.Errorf("create product grpc client: %w", err)
+		return err
 	}
 
 	defer func() {
@@ -83,7 +81,9 @@ func (a *App) Run(ctx context.Context) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	consumer, err := newOrderUpConsumer(runCtx, a.l, conn, orderRepo)
+	orders := usecase.NewOrderService(orderRepo)
+
+	consumer, err := newOrderUpConsumer(runCtx, a.l, conn, orders)
 	if err != nil {
 		return err
 	}
@@ -141,6 +141,19 @@ func (a *App) serveGRPC(
 	}
 
 	return nil
+}
+
+// connectToProduct creates the gRPC client connection to ProductService.
+func (a *App) connectToProduct() (*grpc.ClientConn, error) {
+	conn, err := grpc.NewClient(
+		a.cfg.ProductClient.URL,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create product grpc client: %w", err)
+	}
+
+	return conn, nil
 }
 
 // setupPostgres connects to Postgres and applies pending migrations.

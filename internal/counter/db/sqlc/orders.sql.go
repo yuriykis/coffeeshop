@@ -76,53 +76,42 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) error 
 	return err
 }
 
-const fulfillOrderIfReady = `-- name: FulfillOrderIfReady :exec
-UPDATE "order".orders
-SET order_status = $1, updated = now()
-WHERE "order".orders.id = $2
-    AND NOT EXISTS (
-        SELECT 1
-        FROM "order".line_items
-        WHERE order_id = $2
-            AND item_status <> $1
-    )
+const getOrderForUpdate = `-- name: GetOrderForUpdate :one
+SELECT id, order_source, loyalty_member_id, order_status, created, updated
+FROM "order".orders
+WHERE id = $1
+FOR UPDATE
 `
 
-type FulfillOrderIfReadyParams struct {
-	Status  int32
-	OrderID uuid.UUID
-}
-
-func (q *Queries) FulfillOrderIfReady(ctx context.Context, arg FulfillOrderIfReadyParams) error {
-	_, err := q.db.Exec(ctx, fulfillOrderIfReady, arg.Status, arg.OrderID)
-	return err
+func (q *Queries) GetOrderForUpdate(ctx context.Context, id uuid.UUID) (OrderOrder, error) {
+	row := q.db.QueryRow(ctx, getOrderForUpdate, id)
+	var i OrderOrder
+	err := row.Scan(
+		&i.ID,
+		&i.OrderSource,
+		&i.LoyaltyMemberID,
+		&i.OrderStatus,
+		&i.Created,
+		&i.Updated,
+	)
+	return i, err
 }
 
 const listLineItems = `-- name: ListLineItems :many
-SELECT id, order_id, item_type, name, price, item_status, is_barista_order
+SELECT id, order_id, item_type, name, price, item_status, is_barista_order, created, updated
 FROM "order".line_items
 ORDER BY created ASC
 `
 
-type ListLineItemsRow struct {
-	ID             uuid.UUID
-	OrderID        uuid.UUID
-	ItemType       int32
-	Name           string
-	Price          float64
-	ItemStatus     int32
-	IsBaristaOrder bool
-}
-
-func (q *Queries) ListLineItems(ctx context.Context) ([]ListLineItemsRow, error) {
+func (q *Queries) ListLineItems(ctx context.Context) ([]OrderLineItem, error) {
 	rows, err := q.db.Query(ctx, listLineItems)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListLineItemsRow
+	var items []OrderLineItem
 	for rows.Next() {
-		var i ListLineItemsRow
+		var i OrderLineItem
 		if err := rows.Scan(
 			&i.ID,
 			&i.OrderID,
@@ -131,6 +120,45 @@ func (q *Queries) ListLineItems(ctx context.Context) ([]ListLineItemsRow, error)
 			&i.Price,
 			&i.ItemStatus,
 			&i.IsBaristaOrder,
+			&i.Created,
+			&i.Updated,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLineItemsByOrder = `-- name: ListLineItemsByOrder :many
+SELECT id, order_id, item_type, name, price, item_status, is_barista_order, created, updated
+FROM "order".line_items
+WHERE order_id = $1
+ORDER BY created ASC
+`
+
+func (q *Queries) ListLineItemsByOrder(ctx context.Context, orderID uuid.UUID) ([]OrderLineItem, error) {
+	rows, err := q.db.Query(ctx, listLineItemsByOrder, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OrderLineItem
+	for rows.Next() {
+		var i OrderLineItem
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderID,
+			&i.ItemType,
+			&i.Name,
+			&i.Price,
+			&i.ItemStatus,
+			&i.IsBaristaOrder,
+			&i.Created,
+			&i.Updated,
 		); err != nil {
 			return nil, err
 		}
@@ -143,32 +171,27 @@ func (q *Queries) ListLineItems(ctx context.Context) ([]ListLineItemsRow, error)
 }
 
 const listOrders = `-- name: ListOrders :many
-SELECT id, order_source, loyalty_member_id, order_status
+SELECT id, order_source, loyalty_member_id, order_status, created, updated
 FROM "order".orders
 ORDER BY created ASC
 `
 
-type ListOrdersRow struct {
-	ID              uuid.UUID
-	OrderSource     int32
-	LoyaltyMemberID uuid.UUID
-	OrderStatus     int32
-}
-
-func (q *Queries) ListOrders(ctx context.Context) ([]ListOrdersRow, error) {
+func (q *Queries) ListOrders(ctx context.Context) ([]OrderOrder, error) {
 	rows, err := q.db.Query(ctx, listOrders)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListOrdersRow
+	var items []OrderOrder
 	for rows.Next() {
-		var i ListOrdersRow
+		var i OrderOrder
 		if err := rows.Scan(
 			&i.ID,
 			&i.OrderSource,
 			&i.LoyaltyMemberID,
 			&i.OrderStatus,
+			&i.Created,
+			&i.Updated,
 		); err != nil {
 			return nil, err
 		}
@@ -180,34 +203,34 @@ func (q *Queries) ListOrders(ctx context.Context) ([]ListOrdersRow, error) {
 	return items, nil
 }
 
-const lockOrder = `-- name: LockOrder :exec
-SELECT 1
-FROM "order".orders
-WHERE id = $1
-FOR UPDATE
-`
-
-func (q *Queries) LockOrder(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, lockOrder, id)
-	return err
-}
-
-const updateLineItemStatus = `-- name: UpdateLineItemStatus :execrows
+const updateLineItemStatus = `-- name: UpdateLineItemStatus :exec
 UPDATE "order".line_items
 SET item_status = $1, updated = now()
-WHERE id = $2 AND order_id = $3
+WHERE id = $2
 `
 
 type UpdateLineItemStatusParams struct {
 	ItemStatus int32
 	ID         uuid.UUID
-	OrderID    uuid.UUID
 }
 
-func (q *Queries) UpdateLineItemStatus(ctx context.Context, arg UpdateLineItemStatusParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateLineItemStatus, arg.ItemStatus, arg.ID, arg.OrderID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) UpdateLineItemStatus(ctx context.Context, arg UpdateLineItemStatusParams) error {
+	_, err := q.db.Exec(ctx, updateLineItemStatus, arg.ItemStatus, arg.ID)
+	return err
+}
+
+const updateOrderStatus = `-- name: UpdateOrderStatus :exec
+UPDATE "order".orders
+SET order_status = $1, updated = now()
+WHERE id = $2
+`
+
+type UpdateOrderStatusParams struct {
+	OrderStatus int32
+	ID          uuid.UUID
+}
+
+func (q *Queries) UpdateOrderStatus(ctx context.Context, arg UpdateOrderStatusParams) error {
+	_, err := q.db.Exec(ctx, updateOrderStatus, arg.OrderStatus, arg.ID)
+	return err
 }

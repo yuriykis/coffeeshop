@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 	amqp "github.com/rabbitmq/amqp091-go"
 
-	"github.com/yuriykis/coffeeshop/internal/counter/repo"
+	"github.com/yuriykis/coffeeshop/internal/counter/entity"
 	"github.com/yuriykis/coffeeshop/internal/event"
 	"github.com/yuriykis/coffeeshop/pkg/logger"
 )
@@ -22,14 +22,14 @@ type orderUpConsumer struct {
 	l         *logger.Logger
 	ch        *amqp.Channel
 	msgs      <-chan amqp.Delivery
-	orderRepo lineItemFulfiller
+	fulfiller lineItemFulfiller
 }
 
 func newOrderUpConsumer(
 	ctx context.Context,
 	l *logger.Logger,
 	conn *amqp.Connection,
-	orderRepo lineItemFulfiller,
+	fulfiller lineItemFulfiller,
 ) (*orderUpConsumer, error) {
 	ch, err := conn.Channel()
 	if err != nil {
@@ -58,7 +58,7 @@ func newOrderUpConsumer(
 		l:         l,
 		ch:        ch,
 		msgs:      msgs,
-		orderRepo: orderRepo,
+		fulfiller: fulfiller,
 	}, nil
 }
 
@@ -94,7 +94,7 @@ func (c *orderUpConsumer) handleDelivery(
 		return
 	}
 
-	if err := c.orderRepo.FulfillLineItem(
+	if err := c.fulfiller.FulfillLineItem(
 		ctx,
 		ev.OrderID,
 		ev.LineItemID,
@@ -119,8 +119,9 @@ func (c *orderUpConsumer) handleFulfillError(
 	ev *event.OrderUp,
 	err error,
 ) {
-	if notFound, ok := errors.AsType[*repo.LineItemNotFoundError](err); ok {
-		c.l.Warn("discarding event (%s): %s", msg.RoutingKey, notFound)
+	_, lineItemNotFound := errors.AsType[*entity.LineItemNotFoundError](err)
+	if lineItemNotFound || errors.Is(err, entity.ErrOrderNotFound) {
+		c.l.Warn("discarding event (%s): %s", msg.RoutingKey, err)
 		c.nack(msg, false)
 
 		return

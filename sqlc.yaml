@@ -22,3 +22,16 @@ sql:
         overrides:
           - db_type: "uuid"
             go_type: "github.com/google/uuid.UUID"
+  - engine: "postgresql"
+    schema: "internal/counter/db/migrations"
+    queries: "internal/counter/db/queries"
+    gen:
+      go:
+        package: "sqlc"
+        out: "internal/counter/db/sqlc"
+        sql_package: "pgx/v5"
+        overrides:
+          - db_type: "uuid"
+            go_type: "github.com/google/uuid.UUID"
+          - db_type: "pg_catalog.numeric"
+            go_type: "float64"

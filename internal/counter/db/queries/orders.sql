@@ -45,7 +45,7 @@ WHERE id = $2 AND order_id = $3;
 -- name: FulfillOrderIfReady :exec
 UPDATE "order".orders
 SET order_status = sqlc.arg(status), updated = now()
-WHERE id = sqlc.arg(order_id)
+WHERE "order".orders.id = sqlc.arg(order_id)
     AND NOT EXISTS (
         SELECT 1
         FROM "order".line_items

@@ -55,6 +55,58 @@ func NewLineItem(
 	}
 }
 
+// Product is what the catalog says about an item type right now.
+type Product struct {
+	Name  string
+	Price float64
+}
+
+// Catalog maps an item type to its current product data.
+type Catalog map[commonv1.ItemType]Product
+
+// OrderedItem is one thing a customer asked for and who prepares it.
+type OrderedItem struct {
+	ItemType  commonv1.ItemType
+	IsBarista bool
+}
+
+// PlaceOrder creates a new order in progress. Each line item copies its name
+// and price from the catalog, so later catalog changes do not affect it.
+// An order must have at least one item, and every item must be in the catalog.
+func PlaceOrder(
+	orderSource commonv1.OrderSource,
+	loyaltyMemberID uuid.UUID,
+	items []OrderedItem,
+	catalog Catalog,
+) (*Order, error) {
+	if len(items) == 0 {
+		return nil, ErrEmptyOrder
+	}
+
+	order := NewOrder(
+		orderSource,
+		loyaltyMemberID,
+		commonv1.Status_STATUS_IN_PROGRESS,
+	)
+
+	for _, item := range items {
+		product, ok := catalog[item.ItemType]
+		if !ok {
+			return nil, &UnknownProductError{ItemType: item.ItemType}
+		}
+
+		order.LineItems = append(order.LineItems, NewLineItem(
+			item.ItemType,
+			product.Name,
+			product.Price,
+			commonv1.Status_STATUS_IN_PROGRESS,
+			item.IsBarista,
+		))
+	}
+
+	return order, nil
+}
+
 // FulfillLineItem marks a line item as fulfilled. Once every line item is
 // fulfilled, the whole order becomes fulfilled.
 func (o *Order) FulfillLineItem(lineItemID uuid.UUID) error {

@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+
+	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 )
 
 // ErrOrderNotFound is returned when an order does not exist.
@@ -24,4 +26,18 @@ func (e *LineItemNotFoundError) Error() string {
 		e.LineItemID,
 		e.OrderID,
 	)
+}
+
+// ErrEmptyOrder is returned when an order is placed without any items.
+var ErrEmptyOrder = errors.New("order has no items")
+
+// UnknownProductError is returned when an ordered item type is not in the
+// catalog.
+type UnknownProductError struct {
+	ItemType commonv1.ItemType
+}
+
+// Error implements the error interface.
+func (e *UnknownProductError) Error() string {
+	return fmt.Sprintf("unknown product: %s", e.ItemType)
 }

@@ -3,32 +3,10 @@
 package entity
 
 import (
-	"errors"
-	"fmt"
-
 	"github.com/google/uuid"
 
 	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 )
-
-// ErrOrderNotFound is returned when an order does not exist.
-var ErrOrderNotFound = errors.New("order not found")
-
-// LineItemNotFoundError is returned when a line item does not exist in an
-// order.
-type LineItemNotFoundError struct {
-	OrderID    uuid.UUID
-	LineItemID uuid.UUID
-}
-
-// Error implements the error interface.
-func (e *LineItemNotFoundError) Error() string {
-	return fmt.Sprintf(
-		"line item %s not found in order %s",
-		e.LineItemID,
-		e.OrderID,
-	)
-}
 
 type Order struct {
 	ID              uuid.UUID

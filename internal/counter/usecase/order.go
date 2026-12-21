@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/yuriykis/coffeeshop/internal/counter/entity"
+	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 )
 
 // OrderRepository loads an order, lets fn change it and stores the change
@@ -22,14 +23,22 @@ type OrderRepository interface {
 	) error
 }
 
+type ProductCatalog interface {
+	Catalog(ctx context.Context, itemTypes []commonv1.ItemType) (entity.Catalog, error)
+}
+
 // OrderService runs the use cases that change existing orders.
 type OrderService struct {
-	orders OrderRepository
+	orders  OrderRepository
+	catalog ProductCatalog
 }
 
 // NewOrderService creates an OrderService that stores orders in orders.
-func NewOrderService(orders OrderRepository) *OrderService {
-	return &OrderService{orders: orders}
+func NewOrderService(orders OrderRepository, catalog ProductCatalog) *OrderService {
+	return &OrderService{
+		orders:  orders,
+		catalog: catalog,
+	}
 }
 
 // FulfillLineItem records that a line item of an order is ready. The order
@@ -41,4 +50,13 @@ func (s *OrderService) FulfillLineItem(
 	return s.orders.Update(ctx, orderID, func(order *entity.Order) error {
 		return order.FulfillLineItem(lineItemID)
 	})
+}
+
+func (s *OrderService) PlaceOrder(
+	orderSource commonv1.OrderSource,
+	loyaltyMemberID uuid.UUID,
+	items []entity.OrderedItem,
+	catalog entity.Catalog, // TODO: remove
+) (*entity.Order, error) {
+	return entity.PlaceOrder(orderSource, loyaltyMemberID, items, catalog)
 }

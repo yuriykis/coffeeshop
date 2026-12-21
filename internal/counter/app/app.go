@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/yuriykis/coffeeshop/internal/counter/config"
+	productgrpc "github.com/yuriykis/coffeeshop/internal/counter/infra/grpc"
 	"github.com/yuriykis/coffeeshop/internal/counter/repo"
 	"github.com/yuriykis/coffeeshop/internal/counter/usecase"
 	"github.com/yuriykis/coffeeshop/internal/event"
@@ -77,11 +78,12 @@ func (a *App) Run(ctx context.Context) error {
 	}()
 
 	orderRepo := repo.NewOrderRepo(pool)
+	catalog := productgrpc.NewProductCatalog(productConn)
 
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	orders := usecase.NewOrderService(orderRepo)
+	orders := usecase.NewOrderService(orderRepo, catalog)
 
 	consumer, err := newOrderUpConsumer(runCtx, a.l, conn, orders)
 	if err != nil {

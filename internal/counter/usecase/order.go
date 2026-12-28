@@ -6,6 +6,7 @@ package usecase
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/google/uuid"
 
@@ -52,11 +53,34 @@ func (s *OrderService) FulfillLineItem(
 	})
 }
 
+// PlaceOrder builds a new order from the current product catalog. It does not
+// store the order yet.
 func (s *OrderService) PlaceOrder(
+	ctx context.Context,
 	orderSource commonv1.OrderSource,
 	loyaltyMemberID uuid.UUID,
 	items []entity.OrderedItem,
-	catalog entity.Catalog, // TODO: remove
 ) (*entity.Order, error) {
+	catalog, err := s.catalog.Catalog(ctx, uniqueItemTypes(items))
+	if err != nil {
+		return nil, fmt.Errorf("get product catalog: %w", err)
+	}
+
 	return entity.PlaceOrder(orderSource, loyaltyMemberID, items, catalog)
+}
+
+func uniqueItemTypes(items []entity.OrderedItem) []commonv1.ItemType {
+	seen := make(map[commonv1.ItemType]struct{}, len(items))
+	types := make([]commonv1.ItemType, 0, len(items))
+
+	for _, item := range items {
+		if _, ok := seen[item.ItemType]; ok {
+			continue
+		}
+
+		seen[item.ItemType] = struct{}{}
+		types = append(types, item.ItemType)
+	}
+
+	return types
 }

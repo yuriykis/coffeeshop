@@ -14,9 +14,12 @@ import (
 	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 )
 
-// OrderRepository loads an order, lets fn change it and stores the change
-// atomically.
+// OrderRepository stores orders.
 type OrderRepository interface {
+	// Create stores a new order.
+	Create(ctx context.Context, order *entity.Order) error
+	// Update loads an order, lets fn change it and stores the change
+	// atomically.
 	Update(
 		ctx context.Context,
 		orderID uuid.UUID,

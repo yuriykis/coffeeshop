@@ -19,7 +19,6 @@ import (
 	"github.com/yuriykis/coffeeshop/internal/event"
 	"github.com/yuriykis/coffeeshop/pkg/logger"
 	counterv1 "github.com/yuriykis/coffeeshop/proto/counter/v1"
-	productv1 "github.com/yuriykis/coffeeshop/proto/product/v1"
 )
 
 const (
@@ -95,12 +94,7 @@ func (a *App) Run(ctx context.Context) error {
 		consumer.run(runCtx)
 	})
 
-	err = a.serveGRPC(
-		runCtx,
-		conn,
-		productv1.NewProductServiceClient(productConn),
-		orderRepo,
-	)
+	err = a.serveGRPC(runCtx, conn, orders, orderRepo)
 
 	cancel()
 	wg.Wait()
@@ -111,8 +105,8 @@ func (a *App) Run(ctx context.Context) error {
 func (a *App) serveGRPC(
 	ctx context.Context,
 	rabbitConn *amqp.Connection,
-	productClient productv1.ProductServiceClient,
-	orderRepo orderRepository,
+	placer orderPlacer,
+	lister orderLister,
 ) error {
 	addr := net.JoinHostPort(a.cfg.Host, a.cfg.Port)
 
@@ -123,10 +117,10 @@ func (a *App) serveGRPC(
 
 	srv := grpc.NewServer()
 	counterv1.RegisterCounterServiceServer(srv, &counterServer{
-		l:             a.l,
-		rabbitConn:    rabbitConn,
-		productClient: productClient,
-		orderRepo:     orderRepo,
+		l:          a.l,
+		rabbitConn: rabbitConn,
+		placer:     placer,
+		lister:     lister,
 	})
 
 	stop := context.AfterFunc(ctx, func() {

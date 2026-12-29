@@ -31,7 +31,7 @@ type ProductCatalog interface {
 	Catalog(ctx context.Context, itemTypes []commonv1.ItemType) (entity.Catalog, error)
 }
 
-// OrderService runs the use cases that change existing orders.
+// OrderService runs the use cases that place and change orders.
 type OrderService struct {
 	orders  OrderRepository
 	catalog ProductCatalog
@@ -56,8 +56,8 @@ func (s *OrderService) FulfillLineItem(
 	})
 }
 
-// PlaceOrder builds a new order from the current product catalog. It does not
-// store the order yet.
+// PlaceOrder builds a new order from the current product catalog and stores
+// it.
 func (s *OrderService) PlaceOrder(
 	ctx context.Context,
 	orderSource commonv1.OrderSource,
@@ -69,7 +69,16 @@ func (s *OrderService) PlaceOrder(
 		return nil, fmt.Errorf("get product catalog: %w", err)
 	}
 
-	return entity.PlaceOrder(orderSource, loyaltyMemberID, items, catalog)
+	order, err := entity.PlaceOrder(orderSource, loyaltyMemberID, items, catalog)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.orders.Create(ctx, order); err != nil {
+		return nil, fmt.Errorf("create order: %w", err)
+	}
+
+	return order, nil
 }
 
 func uniqueItemTypes(items []entity.OrderedItem) []commonv1.ItemType {

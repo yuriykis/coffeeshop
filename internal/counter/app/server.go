@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -15,21 +16,28 @@ import (
 	"github.com/yuriykis/coffeeshop/pkg/logger"
 	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 	counterv1 "github.com/yuriykis/coffeeshop/proto/counter/v1"
-	productv1 "github.com/yuriykis/coffeeshop/proto/product/v1"
 )
 
-type orderRepository interface {
-	Create(ctx context.Context, order *entity.Order) error
+type orderPlacer interface {
+	PlaceOrder(
+		ctx context.Context,
+		orderSource commonv1.OrderSource,
+		loyaltyMemberID uuid.UUID,
+		items []entity.OrderedItem,
+	) (*entity.Order, error)
+}
+
+type orderLister interface {
 	GetAll(ctx context.Context) ([]*entity.Order, error)
 }
 
 type counterServer struct {
 	counterv1.UnimplementedCounterServiceServer
 
-	l             *logger.Logger
-	rabbitConn    *amqp.Connection
-	productClient productv1.ProductServiceClient
-	orderRepo     orderRepository
+	l          *logger.Logger
+	rabbitConn *amqp.Connection
+	placer     orderPlacer
+	lister     orderLister
 }
 
 func (s *counterServer) GetListOrderFulfillment(
@@ -37,7 +45,7 @@ func (s *counterServer) GetListOrderFulfillment(
 ) (*counterv1.GetListOrderFulfillmentResponse, error) {
 	s.l.Info("gRPC: GetListOrderFulfillment")
 
-	orders, err := s.orderRepo.GetAll(ctx)
+	orders, err := s.lister.GetAll(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list orders: %w", err)
 	}
@@ -52,14 +60,23 @@ func (s *counterServer) PlaceOrder(
 ) (*counterv1.PlaceOrderResponse, error) {
 	s.l.Info("gRPC: PlaceOrder")
 
-	order, err := s.buildOrder(ctx, req)
+	loyaltyMemberID, err := uuid.Parse(req.GetLoyaltyMemberId())
 	if err != nil {
-		return nil, err
+		return nil, status.Errorf(
+			codes.InvalidArgument,
+			"invalid loyalty_member_id: %v",
+			err,
+		)
 	}
 
-	err = s.orderRepo.Create(ctx, order)
+	order, err := s.placer.PlaceOrder(
+		ctx,
+		req.GetOrderSource(),
+		loyaltyMemberID,
+		orderedItems(req),
+	)
 	if err != nil {
-		return nil, fmt.Errorf("create order: %w", err)
+		return nil, placeOrderError(err)
 	}
 
 	s.l.Info("order created: id=%s items=%d", order.ID, len(order.LineItems))
@@ -98,96 +115,39 @@ func ordersToProto(orders []*entity.Order) []*counterv1.OrderDto {
 	return dtos
 }
 
-func (s *counterServer) buildOrder(
-	ctx context.Context,
-	req *counterv1.PlaceOrderRequest,
-) (*entity.Order, error) {
-	loyaltyMemberID, err := uuid.Parse(req.GetLoyaltyMemberId())
-	if err != nil {
-		return nil, status.Errorf(
-			codes.InvalidArgument,
-			"invalid loyalty_member_id: %v",
-			err,
-		)
-	}
-
-	order := entity.NewOrder(
-		req.GetOrderSource(),
-		loyaltyMemberID,
-		commonv1.Status_STATUS_IN_PROGRESS,
+// orderedItems translates the items of a request into the domain's terms.
+func orderedItems(req *counterv1.PlaceOrderRequest) []entity.OrderedItem {
+	items := make(
+		[]entity.OrderedItem,
+		0,
+		len(req.GetBaristaItems())+len(req.GetKitchenItems()),
 	)
 
-	itemTypes := collectItemTypes(req.GetBaristaItems(), req.GetKitchenItems())
-	if len(itemTypes) == 0 {
-		return order, nil
+	for _, item := range req.GetBaristaItems() {
+		items = append(items, entity.OrderedItem{
+			ItemType:  item.GetItemType(),
+			IsBarista: true,
+		})
 	}
 
-	resp, err := s.productClient.GetItemsByType(
-		ctx,
-		&productv1.GetItemsByTypeRequest{
-			ItemTypes: itemTypes,
-		},
-	)
-	if err != nil {
-		return nil, fmt.Errorf("get items from product service: %w", err)
+	for _, item := range req.GetKitchenItems() {
+		items = append(items, entity.OrderedItem{
+			ItemType:  item.GetItemType(),
+			IsBarista: false,
+		})
 	}
 
-	catalog := make(map[commonv1.ItemType]*productv1.Item, len(resp.GetItems()))
-	for _, item := range resp.GetItems() {
-		catalog[item.GetType()] = item
-	}
-
-	appendLineItems(order, req.GetBaristaItems(), catalog, true)
-	appendLineItems(order, req.GetKitchenItems(), catalog, false)
-
-	return order, nil
+	return items
 }
 
-func collectItemTypes(
-	baristaItems, kitchenItems []*counterv1.CommandItem,
-) []commonv1.ItemType {
-	seen := make(
-		map[commonv1.ItemType]struct{},
-		len(baristaItems)+len(kitchenItems),
-	)
-	types := make([]commonv1.ItemType, 0, len(baristaItems)+len(kitchenItems))
-
-	groups := [][]*counterv1.CommandItem{baristaItems, kitchenItems}
-	for _, group := range groups {
-		for _, item := range group {
-			t := item.GetItemType()
-			if _, ok := seen[t]; ok {
-				continue
-			}
-
-			seen[t] = struct{}{}
-			types = append(types, t)
-		}
+// placeOrderError reports orders the domain rejects as the client's mistake.
+func placeOrderError(err error) error {
+	var unknownProduct *entity.UnknownProductError
+	if errors.Is(err, entity.ErrEmptyOrder) || errors.As(err, &unknownProduct) {
+		return status.Error(codes.InvalidArgument, err.Error())
 	}
 
-	return types
-}
-
-func appendLineItems(
-	order *entity.Order,
-	items []*counterv1.CommandItem,
-	catalog map[commonv1.ItemType]*productv1.Item,
-	isBarista bool,
-) {
-	for _, cmdItem := range items {
-		product, ok := catalog[cmdItem.GetItemType()]
-		if !ok {
-			continue
-		}
-
-		order.LineItems = append(order.LineItems, entity.NewLineItem(
-			product.GetType(),
-			product.GetName(),
-			product.GetPrice(),
-			commonv1.Status_STATUS_IN_PROGRESS,
-			isBarista,
-		))
-	}
+	return fmt.Errorf("place order: %w", err)
 }
 
 func (s *counterServer) publishOrderEvents(

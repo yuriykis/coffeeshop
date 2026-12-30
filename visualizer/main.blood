@@ -1,13 +1,102 @@
 namespace visualizer
 
-pub fn greet() -> str {
-    "hello from visualizer\n"
+const PAGE: str = r#"<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>coffeeshop</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+  }
+  .belt {
+    fill: none;
+    stroke: #345;
+    stroke-width: 3;
+    stroke-dasharray: 8 6;
+    animation: run 12s linear infinite paused;
+  }
+  .running .belt { animation-play-state: running; }
+  .label {
+    fill: #345;
+    font: 20px system-ui, sans-serif;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  @keyframes run { to { stroke-dashoffset: -602; } }
+</style>
+<!-- pathLength is a multiple of the dash period (8 + 6), so the dashes meet without a seam. -->
+<svg width="204" height="124">
+  <rect class="belt" x="2" y="2" width="200" height="120" rx="20" pathLength="602"/>
+  <text class="label" x="102" y="62">counter</text>
+</svg>
+<script>
+  async function refresh() {
+    const state = await fetch("/counter").then(r => r.text()).catch(() => "stopped");
+    document.body.classList.toggle("running", state === "running");
+    setTimeout(refresh, 1000);
+  }
+  refresh();
+</script>
+</html>
+"#
+
+/// Whether the counter container is running. If Docker can't be asked, it counts as not running.
+fn counter_runs() -> bool needs { std.sys.Process } {
+    let cmd = std.sys.command("docker")
+    for a in ["ps", "-q", "--filter", "label=com.docker.compose.project=coffeeshop", "--filter", "label=com.docker.compose.service=counter"] {
+        std.sys.arg(mut cmd, a)
+    }
+    std.sys.timeout(mut cmd, 2_000_000_000)
+    let out = try { std.sys.Process.run_status(cmd)? } catch { std.sys.IoError => return false }
+    out.status is .Code { code: 0 } && out.stdout.trim() != ""
 }
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
-    std.sys.Stdio.write_out(greet())?
+layer App.Page: http.App needs { std.sys.Process } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/", 0)?
+        b.add(.Get, "/counter", 1)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(answer) { return answer }
+        match req.route_id {
+            1 => http.Response.text(200, if counter_runs() { "running" } else { "stopped" })
+            _ => http.Response.text(200, PAGE.clone()).with_content_type("text/html; charset=utf-8")
+        }
+    }
 }
 
-test "greets" {
-    assert greet() == "hello from visualizer\n"
+pub fn main() fails { std.sys.IoError, http.RouteConflict } {
+    provide { std.sys.Host, App.Page } {
+        std.sys.Stdio.eprintln("http://localhost:8090")
+        http.serve(8090)?
+    }
+}
+
+test "the page is served as HTML" {
+    provide { std.sys.Process.Test, App.Page, http.Call.Loopback } {
+        let answer = http.call(.Get, "/")
+        assert answer.status == 200
+        assert answer.content_type == "text/html; charset=utf-8"
+    }
+}
+
+/// Answers every command as `docker ps -q` does when it finds one container.
+layer Docker.OneContainer: std.sys.Process needs { std.sys.Process } {
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
+        std.sys.Output { status: .Code { code: 0 }, stdout: "3f2a9c1b7d4e\n", stderr: "" }
+    }
+    ..
+}
+
+test "the counter state follows docker" {
+    provide { std.sys.Process.Test, App.Page, http.Call.Loopback } {
+        assert http.call(.Get, "/counter").body.as_bytes() == b"stopped"
+    }
+    provide { std.sys.Process.Test, Docker.OneContainer, App.Page, http.Call.Loopback } {
+        assert http.call(.Get, "/counter").body.as_bytes() == b"running"
+    }
 }

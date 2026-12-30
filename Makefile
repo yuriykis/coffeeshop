@@ -2,7 +2,7 @@
 
 COUNTER_DB_URL ?= postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:5432/$(POSTGRES_DB)?sslmode=disable&x-migrations-table=counter_schema_migrations
 
-.PHONY: product counter barista kitchen proxy up down migrate-up migrate-down build lint fmt clean
+.PHONY: product counter barista kitchen proxy visualizer up down migrate-up migrate-down build lint fmt clean
 
 product:
 	go run ./cmd/product
@@ -18,6 +18,9 @@ kitchen:
 
 proxy:
 	go run ./cmd/proxy
+
+visualizer:
+	cd visualizer && watchexec -r -e blood blood run
 
 up:
 	docker compose up --build

@@ -20,7 +20,7 @@ proxy:
 	go run ./cmd/proxy
 
 visualizer:
-	cd visualizer && watchexec -r -e blood blood run
+	cd visualizer && watchexec -r -e blood blood run --slot watch
 
 up:
 	docker compose up --build

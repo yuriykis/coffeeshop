@@ -19,6 +19,7 @@ const PAGE: str = r#"<!doctype html>
     animation: run 12s linear infinite paused;
   }
   .running .belt { animation-play-state: running; }
+  svg { width: min(90vw, 1044px); }
   .label {
     fill: #345;
     font: 20px system-ui, sans-serif;
@@ -28,14 +29,43 @@ const PAGE: str = r#"<!doctype html>
   @keyframes run { to { stroke-dashoffset: -602; } }
 </style>
 <!-- pathLength is a multiple of the dash period (8 + 6), so the dashes meet without a seam. -->
-<svg width="204" height="124">
-  <rect class="belt" x="2" y="2" width="200" height="120" rx="20" pathLength="602"/>
-  <text class="label" x="102" y="62">counter</text>
+<svg viewBox="0 0 1044 304">
+  <g class="service" id="proxy" transform="translate(2 92)">
+    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
+    <text class="label" x="100" y="60">proxy</text>
+  </g>
+  <g class="service" id="product" transform="translate(282 2)">
+    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
+    <text class="label" x="100" y="60">product</text>
+  </g>
+  <g class="service" id="counter" transform="translate(282 182)">
+    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
+    <text class="label" x="100" y="60">counter</text>
+  </g>
+  <g class="service" id="postgres" transform="translate(562 2)">
+    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
+    <text class="label" x="100" y="60">postgres</text>
+  </g>
+  <g class="service" id="rabbitmq" transform="translate(562 182)">
+    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
+    <text class="label" x="100" y="60">rabbitmq</text>
+  </g>
+  <g class="service" id="barista" transform="translate(842 2)">
+    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
+    <text class="label" x="100" y="60">barista</text>
+  </g>
+  <g class="service" id="kitchen" transform="translate(842 182)">
+    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
+    <text class="label" x="100" y="60">kitchen</text>
+  </g>
 </svg>
 <script>
   async function refresh() {
-    const state = await fetch("/counter").then(r => r.text()).catch(() => "stopped");
-    document.body.classList.toggle("running", state === "running");
+    const running = await fetch("/running").then(r => r.text()).catch(() => "");
+    const names = running.split("\n");
+    for (const service of document.querySelectorAll(".service")) {
+      service.classList.toggle("running", names.includes(service.id));
+    }
     setTimeout(refresh, 1000);
   }
   refresh();
@@ -43,27 +73,28 @@ const PAGE: str = r#"<!doctype html>
 </html>
 "#
 
-/// Whether the counter container is running. If Docker can't be asked, it counts as not running.
-fn counter_runs() -> bool needs { std.sys.Process } {
+/// Names of the coffeeshop services whose containers are running, one per line. Empty if Docker
+/// can't be asked.
+fn running_services() -> str needs { std.sys.Process } {
     let cmd = std.sys.command("docker")
-    for a in ["ps", "-q", "--filter", "label=com.docker.compose.project=coffeeshop", "--filter", "label=com.docker.compose.service=counter"] {
+    for a in ["ps", "--filter", "label=com.docker.compose.project=coffeeshop", "--format", r#"{{.Label "com.docker.compose.service"}}"#] {
         std.sys.arg(mut cmd, a)
     }
     std.sys.timeout(mut cmd, 2_000_000_000)
-    let out = try { std.sys.Process.run_status(cmd)? } catch { std.sys.IoError => return false }
-    out.status is .Code { code: 0 } && out.stdout.trim() != ""
+    let out = try { std.sys.Process.run_status(cmd)? } catch { std.sys.IoError => return "" }
+    if out.status is .Code { code: 0 } { out.stdout } else { "" }
 }
 
 layer App.Page: http.App needs { std.sys.Process } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/", 0)?
-        b.add(.Get, "/counter", 1)?
+        b.add(.Get, "/running", 1)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
         if http.unmatched_response(req) is .Some(answer) { return answer }
         match req.route_id {
-            1 => http.Response.text(200, if counter_runs() { "running" } else { "stopped" })
+            1 => http.Response.text(200, running_services())
             _ => http.Response.text(200, PAGE.clone()).with_content_type("text/html; charset=utf-8")
         }
     }
@@ -84,19 +115,29 @@ test "the page is served as HTML" {
     }
 }
 
-/// Answers every command as `docker ps -q` does when it finds one container.
-layer Docker.OneContainer: std.sys.Process needs { std.sys.Process } {
+/// Answers every command as `docker ps` does when product and counter are running.
+layer Docker.TwoServices: std.sys.Process needs { std.sys.Process } {
     fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
-        std.sys.Output { status: .Code { code: 0 }, stdout: "3f2a9c1b7d4e\n", stderr: "" }
+        std.sys.Output { status: .Code { code: 0 }, stdout: "product\ncounter\n", stderr: "" }
     }
     ..
 }
 
-test "the counter state follows docker" {
-    provide { std.sys.Process.Test, App.Page, http.Call.Loopback } {
-        assert http.call(.Get, "/counter").body.as_bytes() == b"stopped"
+/// Answers every command as `docker ps` does when Docker is off.
+layer Docker.Off: std.sys.Process needs { std.sys.Process } {
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
+        std.sys.Output { status: .Code { code: 1 }, stdout: "", stderr: "Cannot connect to the Docker daemon" }
     }
-    provide { std.sys.Process.Test, Docker.OneContainer, App.Page, http.Call.Loopback } {
-        assert http.call(.Get, "/counter").body.as_bytes() == b"running"
+    ..
+}
+
+test "the running services come from docker" {
+    provide { std.sys.Process.Test, Docker.TwoServices, App.Page, http.Call.Loopback } {
+        assert http.call(.Get, "/running").body.as_bytes() == b"product\ncounter\n"
+    }
+    provide { std.sys.Process.Test, Docker.Off, App.Page, http.Call.Loopback } {
+        let answer = http.call(.Get, "/running")
+        assert answer.status == 200
+        assert answer.body.as_bytes() == b""
     }
 }

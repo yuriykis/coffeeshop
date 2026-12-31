@@ -1,6 +1,6 @@
 namespace visualizer
 
-const PAGE: str = r#"<!doctype html>
+const PAGE: str = r##"<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <title>coffeeshop</title>
@@ -11,14 +11,11 @@ const PAGE: str = r#"<!doctype html>
     display: grid;
     place-items: center;
   }
-  .belt {
-    fill: none;
-    stroke: #345;
-    stroke-width: 3;
-    stroke-dasharray: 8 6;
-    animation: run 12s linear infinite paused;
-  }
-  .running .belt { animation-play-state: running; }
+  .service { opacity: 0.35; transition: opacity 0.4s; }
+  .service.running { opacity: 1; }
+  .box { fill: none; stroke: #345; stroke-width: 2; }
+  .gear { fill: #345; animation: turn 8s linear infinite paused; }
+  .running .gear { animation-play-state: running; }
   svg { width: min(90vw, 1044px); }
   .label {
     fill: #345;
@@ -26,37 +23,46 @@ const PAGE: str = r#"<!doctype html>
     text-anchor: middle;
     dominant-baseline: central;
   }
-  @keyframes run { to { stroke-dashoffset: -602; } }
+  @keyframes turn { to { transform: rotate(1turn); } }
 </style>
-<!-- pathLength is a multiple of the dash period (8 + 6), so the dashes meet without a seam. -->
 <svg viewBox="0 0 1044 304">
+  <defs>
+    <path id="gear" fill-rule="evenodd" d="M-2.9 -12.7L-2.2 -17.9L2.2 -17.9L2.9 -12.7L6.9 -11.0L11.1 -14.2L14.2 -11.1L11.0 -6.9L12.7 -2.9L17.9 -2.2L17.9 2.2L12.7 2.9L11.0 6.9L14.2 11.1L11.1 14.2L6.9 11.0L2.9 12.7L2.2 17.9L-2.2 17.9L-2.9 12.7L-6.9 11.0L-11.1 14.2L-14.2 11.1L-11.0 6.9L-12.7 2.9L-17.9 2.2L-17.9 -2.2L-12.7 -2.9L-11.0 -6.9L-14.2 -11.1L-11.1 -14.2L-6.9 -11.0ZM0 -5.5A5.5 5.5 0 1 0 0 5.5A5.5 5.5 0 1 0 0 -5.5Z"/>
+  </defs>
   <g class="service" id="proxy" transform="translate(2 92)">
-    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
-    <text class="label" x="100" y="60">proxy</text>
+    <rect class="box" width="200" height="120" rx="20"/>
+    <g transform="translate(100 44)"><use class="gear" href="#gear"/></g>
+    <text class="label" x="100" y="88">proxy</text>
   </g>
   <g class="service" id="product" transform="translate(282 2)">
-    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
-    <text class="label" x="100" y="60">product</text>
+    <rect class="box" width="200" height="120" rx="20"/>
+    <g transform="translate(100 44)"><use class="gear" href="#gear"/></g>
+    <text class="label" x="100" y="88">product</text>
   </g>
   <g class="service" id="counter" transform="translate(282 182)">
-    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
-    <text class="label" x="100" y="60">counter</text>
+    <rect class="box" width="200" height="120" rx="20"/>
+    <g transform="translate(100 44)"><use class="gear" href="#gear"/></g>
+    <text class="label" x="100" y="88">counter</text>
   </g>
   <g class="service" id="postgres" transform="translate(562 2)">
-    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
-    <text class="label" x="100" y="60">postgres</text>
+    <rect class="box" width="200" height="120" rx="20"/>
+    <g transform="translate(100 44)"><use class="gear" href="#gear"/></g>
+    <text class="label" x="100" y="88">postgres</text>
   </g>
   <g class="service" id="rabbitmq" transform="translate(562 182)">
-    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
-    <text class="label" x="100" y="60">rabbitmq</text>
+    <rect class="box" width="200" height="120" rx="20"/>
+    <g transform="translate(100 44)"><use class="gear" href="#gear"/></g>
+    <text class="label" x="100" y="88">rabbitmq</text>
   </g>
   <g class="service" id="barista" transform="translate(842 2)">
-    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
-    <text class="label" x="100" y="60">barista</text>
+    <rect class="box" width="200" height="120" rx="20"/>
+    <g transform="translate(100 44)"><use class="gear" href="#gear"/></g>
+    <text class="label" x="100" y="88">barista</text>
   </g>
   <g class="service" id="kitchen" transform="translate(842 182)">
-    <rect class="belt" width="200" height="120" rx="20" pathLength="602"/>
-    <text class="label" x="100" y="60">kitchen</text>
+    <rect class="box" width="200" height="120" rx="20"/>
+    <g transform="translate(100 44)"><use class="gear" href="#gear"/></g>
+    <text class="label" x="100" y="88">kitchen</text>
   </g>
 </svg>
 <script>
@@ -71,7 +77,7 @@ const PAGE: str = r#"<!doctype html>
   refresh();
 </script>
 </html>
-"#
+"##
 
 /// Names of the coffeeshop services whose containers are running, one per line. Empty if Docker
 /// can't be asked.

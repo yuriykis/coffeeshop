@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/yuriykis/coffeeshop/internal/counter/entity"
-	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 )
 
 // OrderRepository stores orders.
@@ -28,7 +27,10 @@ type OrderRepository interface {
 }
 
 type ProductCatalog interface {
-	Catalog(ctx context.Context, itemTypes []commonv1.ItemType) (entity.Catalog, error)
+	Catalog(
+		ctx context.Context,
+		itemTypes []entity.ItemType,
+	) (entity.Catalog, error)
 }
 
 // OrderService runs the use cases that place and change orders.
@@ -38,7 +40,10 @@ type OrderService struct {
 }
 
 // NewOrderService creates an OrderService that stores orders in orders.
-func NewOrderService(orders OrderRepository, catalog ProductCatalog) *OrderService {
+func NewOrderService(
+	orders OrderRepository,
+	catalog ProductCatalog,
+) *OrderService {
 	return &OrderService{
 		orders:  orders,
 		catalog: catalog,
@@ -60,7 +65,7 @@ func (s *OrderService) FulfillLineItem(
 // it.
 func (s *OrderService) PlaceOrder(
 	ctx context.Context,
-	orderSource commonv1.OrderSource,
+	orderSource entity.OrderSource,
 	loyaltyMemberID uuid.UUID,
 	items []entity.OrderedItem,
 ) (*entity.Order, error) {
@@ -69,7 +74,12 @@ func (s *OrderService) PlaceOrder(
 		return nil, fmt.Errorf("get product catalog: %w", err)
 	}
 
-	order, err := entity.PlaceOrder(orderSource, loyaltyMemberID, items, catalog)
+	order, err := entity.PlaceOrder(
+		orderSource,
+		loyaltyMemberID,
+		items,
+		catalog,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -81,9 +91,9 @@ func (s *OrderService) PlaceOrder(
 	return order, nil
 }
 
-func uniqueItemTypes(items []entity.OrderedItem) []commonv1.ItemType {
-	seen := make(map[commonv1.ItemType]struct{}, len(items))
-	types := make([]commonv1.ItemType, 0, len(items))
+func uniqueItemTypes(items []entity.OrderedItem) []entity.ItemType {
+	seen := make(map[entity.ItemType]struct{}, len(items))
+	types := make([]entity.ItemType, 0, len(items))
 
 	for _, item := range items {
 		if _, ok := seen[item.ItemType]; ok {

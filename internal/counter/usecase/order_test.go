@@ -10,7 +10,6 @@ import (
 
 	"github.com/yuriykis/coffeeshop/internal/counter/entity"
 	"github.com/yuriykis/coffeeshop/internal/counter/usecase"
-	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 )
 
 const latteName = "LATTE"
@@ -51,12 +50,12 @@ func assertNothingCreated(t *testing.T, orders *fakeOrders) {
 type fakeCatalog struct {
 	catalog entity.Catalog
 	err     error
-	asked   []commonv1.ItemType
+	asked   []entity.ItemType
 }
 
 func (f *fakeCatalog) Catalog(
 	_ context.Context,
-	itemTypes []commonv1.ItemType,
+	itemTypes []entity.ItemType,
 ) (entity.Catalog, error) {
 	f.asked = itemTypes
 
@@ -65,7 +64,7 @@ func (f *fakeCatalog) Catalog(
 
 func latteCatalog() *fakeCatalog {
 	return &fakeCatalog{catalog: entity.Catalog{
-		commonv1.ItemType_ITEM_TYPE_LATTE: {Name: latteName, Price: 4.5},
+		entity.ItemTypeLatte: {Name: latteName, Price: 4.5},
 	}}
 }
 
@@ -73,7 +72,7 @@ func placeOrder(
 	t *testing.T,
 	orders *fakeOrders,
 	catalog *fakeCatalog,
-	itemTypes ...commonv1.ItemType,
+	itemTypes ...entity.ItemType,
 ) (*entity.Order, error) {
 	t.Helper()
 
@@ -87,7 +86,7 @@ func placeOrder(
 
 	return usecase.NewOrderService(orders, catalog).PlaceOrder(
 		t.Context(),
-		commonv1.OrderSource_ORDER_SOURCE_COUNTER,
+		entity.OrderSourceCounter,
 		uuid.New(),
 		items,
 	)
@@ -96,7 +95,7 @@ func placeOrder(
 func TestPlaceOrderUsesProductCatalog(t *testing.T) {
 	t.Parallel()
 
-	latte := commonv1.ItemType_ITEM_TYPE_LATTE
+	latte := entity.ItemTypeLatte
 	catalog := latteCatalog()
 	orders := &fakeOrders{}
 
@@ -105,7 +104,7 @@ func TestPlaceOrderUsesProductCatalog(t *testing.T) {
 		t.Fatalf("place order: %v", err)
 	}
 
-	if want := []commonv1.ItemType{latte}; !slices.Equal(catalog.asked, want) {
+	if want := []entity.ItemType{latte}; !slices.Equal(catalog.asked, want) {
 		t.Errorf("asked catalog for %v, want %v", catalog.asked, want)
 	}
 
@@ -146,7 +145,7 @@ func TestPlaceOrderWithUnknownProduct(t *testing.T) {
 		t,
 		orders,
 		latteCatalog(),
-		commonv1.ItemType_ITEM_TYPE_ESPRESSO,
+		entity.ItemTypeEspresso,
 	)
 
 	var unknown *entity.UnknownProductError
@@ -166,7 +165,7 @@ func TestPlaceOrderWhenCatalogFails(t *testing.T) {
 		t,
 		orders,
 		&fakeCatalog{err: errProductDown},
-		commonv1.ItemType_ITEM_TYPE_LATTE,
+		entity.ItemTypeLatte,
 	)
 	if !errors.Is(err, errProductDown) {
 		t.Fatalf("err = %v, want errProductDown", err)
@@ -182,7 +181,7 @@ func TestPlaceOrderWhenStoringFails(t *testing.T) {
 		t,
 		&fakeOrders{err: errDatabaseDown},
 		latteCatalog(),
-		commonv1.ItemType_ITEM_TYPE_LATTE,
+		entity.ItemTypeLatte,
 	)
 	if !errors.Is(err, errDatabaseDown) {
 		t.Fatalf("err = %v, want errDatabaseDown", err)

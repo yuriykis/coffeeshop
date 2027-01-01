@@ -12,7 +12,6 @@ import (
 
 	"github.com/yuriykis/coffeeshop/internal/counter/db/sqlc"
 	"github.com/yuriykis/coffeeshop/internal/counter/entity"
-	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 )
 
 // OrderRepo persists orders and their line items in PostgreSQL using queries
@@ -150,12 +149,12 @@ func getOrderForUpdate(
 // statusSnapshot records the statuses of an order before it is changed, so
 // that only what changed gets written back.
 type statusSnapshot struct {
-	order commonv1.Status
-	items map[uuid.UUID]commonv1.Status
+	order entity.Status
+	items map[uuid.UUID]entity.Status
 }
 
 func takeStatusSnapshot(order *entity.Order) statusSnapshot {
-	items := make(map[uuid.UUID]commonv1.Status, len(order.LineItems))
+	items := make(map[uuid.UUID]entity.Status, len(order.LineItems))
 	for _, item := range order.LineItems {
 		items[item.ID] = item.ItemStatus
 	}
@@ -285,19 +284,19 @@ func (r *OrderRepo) attachLineItems(
 func toOrder(row *sqlc.OrderOrder) *entity.Order {
 	return &entity.Order{
 		ID:              row.ID,
-		OrderSource:     commonv1.OrderSource(row.OrderSource),
+		OrderSource:     entity.OrderSource(row.OrderSource),
 		LoyaltyMemberID: row.LoyaltyMemberID,
-		OrderStatus:     commonv1.Status(row.OrderStatus),
+		OrderStatus:     entity.Status(row.OrderStatus),
 	}
 }
 
 func toLineItem(row *sqlc.OrderLineItem) entity.LineItem {
 	return entity.LineItem{
 		ID:             row.ID,
-		ItemType:       commonv1.ItemType(row.ItemType),
+		ItemType:       entity.ItemType(row.ItemType),
 		Name:           row.Name,
 		Price:          row.Price,
-		ItemStatus:     commonv1.Status(row.ItemStatus),
+		ItemStatus:     entity.Status(row.ItemStatus),
 		IsBaristaOrder: row.IsBaristaOrder,
 	}
 }

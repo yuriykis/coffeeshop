@@ -28,16 +28,21 @@ func NewProductCatalog(conn googlegrpc.ClientConnInterface) *ProductCatalog {
 // types ProductService does not know are left out.
 func (p *ProductCatalog) Catalog(
 	ctx context.Context,
-	itemTypes []commonv1.ItemType,
+	itemTypes []entity.ItemType,
 ) (entity.Catalog, error) {
 	if len(itemTypes) == 0 {
 		return entity.Catalog{}, nil
 	}
 
+	protoTypes := make([]commonv1.ItemType, 0, len(itemTypes))
+	for _, itemType := range itemTypes {
+		protoTypes = append(protoTypes, commonv1.ItemType(itemType))
+	}
+
 	resp, err := p.client.GetItemsByType(
 		ctx,
 		&productv1.GetItemsByTypeRequest{
-			ItemTypes: itemTypes,
+			ItemTypes: protoTypes,
 		},
 	)
 	if err != nil {
@@ -46,7 +51,7 @@ func (p *ProductCatalog) Catalog(
 
 	catalog := make(entity.Catalog, len(resp.GetItems()))
 	for _, item := range resp.GetItems() {
-		catalog[item.GetType()] = entity.Product{
+		catalog[entity.ItemType(item.GetType())] = entity.Product{
 			Name:  item.GetName(),
 			Price: item.GetPrice(),
 		}

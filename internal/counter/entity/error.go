@@ -5,8 +5,6 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-
-	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 )
 
 // ErrOrderNotFound is returned when an order does not exist.
@@ -34,7 +32,7 @@ var ErrEmptyOrder = errors.New("order has no items")
 // UnknownProductError is returned when an ordered item type is not in the
 // catalog.
 type UnknownProductError struct {
-	ItemType commonv1.ItemType
+	ItemType ItemType
 }
 
 // Error implements the error interface.

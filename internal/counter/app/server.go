@@ -21,7 +21,7 @@ import (
 type orderPlacer interface {
 	PlaceOrder(
 		ctx context.Context,
-		orderSource commonv1.OrderSource,
+		orderSource entity.OrderSource,
 		loyaltyMemberID uuid.UUID,
 		items []entity.OrderedItem,
 	) (*entity.Order, error)
@@ -71,7 +71,7 @@ func (s *counterServer) PlaceOrder(
 
 	order, err := s.placer.PlaceOrder(
 		ctx,
-		req.GetOrderSource(),
+		entity.OrderSource(req.GetOrderSource()),
 		loyaltyMemberID,
 		orderedItems(req),
 	)
@@ -96,18 +96,18 @@ func ordersToProto(orders []*entity.Order) []*counterv1.OrderDto {
 		items := make([]*counterv1.LineItemDto, 0, len(order.LineItems))
 		for _, item := range order.LineItems {
 			items = append(items, &counterv1.LineItemDto{
-				ItemType:       item.ItemType,
+				ItemType:       commonv1.ItemType(item.ItemType),
 				Name:           item.Name,
 				Price:          item.Price,
-				ItemStatus:     item.ItemStatus,
+				ItemStatus:     commonv1.Status(item.ItemStatus),
 				IsBaristaOrder: item.IsBaristaOrder,
 			})
 		}
 
 		dtos = append(dtos, &counterv1.OrderDto{
-			OrderSource:     order.OrderSource,
+			OrderSource:     commonv1.OrderSource(order.OrderSource),
 			LoyaltyMemberId: order.LoyaltyMemberID.String(),
-			OrderStatus:     order.OrderStatus,
+			OrderStatus:     commonv1.Status(order.OrderStatus),
 			LineItems:       items,
 		})
 	}
@@ -125,14 +125,14 @@ func orderedItems(req *counterv1.PlaceOrderRequest) []entity.OrderedItem {
 
 	for _, item := range req.GetBaristaItems() {
 		items = append(items, entity.OrderedItem{
-			ItemType:  item.GetItemType(),
+			ItemType:  entity.ItemType(item.GetItemType()),
 			IsBarista: true,
 		})
 	}
 
 	for _, item := range req.GetKitchenItems() {
 		items = append(items, entity.OrderedItem{
-			ItemType:  item.GetItemType(),
+			ItemType:  entity.ItemType(item.GetItemType()),
 			IsBarista: false,
 		})
 	}
@@ -224,7 +224,7 @@ func marshalLineItemEvent(
 		body, err := json.Marshal(event.BaristaOrdered{
 			OrderID:    orderID,
 			LineItemID: item.ID,
-			ItemType:   item.ItemType,
+			ItemType:   commonv1.ItemType(item.ItemType),
 			Name:       item.Name,
 			Price:      item.Price,
 		})
@@ -241,7 +241,7 @@ func marshalLineItemEvent(
 	body, err := json.Marshal(event.KitchenOrdered{
 		OrderID:    orderID,
 		LineItemID: item.ID,
-		ItemType:   item.ItemType,
+		ItemType:   commonv1.ItemType(item.ItemType),
 		Name:       item.Name,
 		Price:      item.Price,
 	})

@@ -4,31 +4,29 @@ package entity
 
 import (
 	"github.com/google/uuid"
-
-	commonv1 "github.com/yuriykis/coffeeshop/proto/common/v1"
 )
 
 type Order struct {
 	ID              uuid.UUID
-	OrderSource     commonv1.OrderSource
+	OrderSource     OrderSource
 	LoyaltyMemberID uuid.UUID
-	OrderStatus     commonv1.Status
+	OrderStatus     Status
 	LineItems       []LineItem
 }
 
 type LineItem struct {
 	ID             uuid.UUID
-	ItemType       commonv1.ItemType
+	ItemType       ItemType
 	Name           string
 	Price          float64
-	ItemStatus     commonv1.Status
+	ItemStatus     Status
 	IsBaristaOrder bool
 }
 
 func NewOrder(
-	orderSource commonv1.OrderSource,
+	orderSource OrderSource,
 	loyaltyMemberID uuid.UUID,
-	orderStatus commonv1.Status,
+	orderStatus Status,
 ) *Order {
 	return &Order{
 		ID:              uuid.New(),
@@ -39,10 +37,10 @@ func NewOrder(
 }
 
 func NewLineItem(
-	itemType commonv1.ItemType,
+	itemType ItemType,
 	name string,
 	price float64,
-	itemStatus commonv1.Status,
+	itemStatus Status,
 	isBaristaOrder bool,
 ) LineItem {
 	return LineItem{
@@ -62,11 +60,11 @@ type Product struct {
 }
 
 // Catalog maps an item type to its current product data.
-type Catalog map[commonv1.ItemType]Product
+type Catalog map[ItemType]Product
 
 // OrderedItem is one thing a customer asked for and who prepares it.
 type OrderedItem struct {
-	ItemType  commonv1.ItemType
+	ItemType  ItemType
 	IsBarista bool
 }
 
@@ -74,7 +72,7 @@ type OrderedItem struct {
 // and price from the catalog, so later catalog changes do not affect it.
 // An order must have at least one item, and every item must be in the catalog.
 func PlaceOrder(
-	orderSource commonv1.OrderSource,
+	orderSource OrderSource,
 	loyaltyMemberID uuid.UUID,
 	items []OrderedItem,
 	catalog Catalog,
@@ -86,7 +84,7 @@ func PlaceOrder(
 	order := NewOrder(
 		orderSource,
 		loyaltyMemberID,
-		commonv1.Status_STATUS_IN_PROGRESS,
+		StatusInProgress,
 	)
 
 	for _, item := range items {
@@ -99,7 +97,7 @@ func PlaceOrder(
 			item.ItemType,
 			product.Name,
 			product.Price,
-			commonv1.Status_STATUS_IN_PROGRESS,
+			StatusInProgress,
 			item.IsBarista,
 		))
 	}
@@ -115,10 +113,10 @@ func (o *Order) FulfillLineItem(lineItemID uuid.UUID) error {
 		return &LineItemNotFoundError{OrderID: o.ID, LineItemID: lineItemID}
 	}
 
-	item.ItemStatus = commonv1.Status_STATUS_FULFILLED
+	item.ItemStatus = StatusFulfilled
 
 	if o.allLineItemsFulfilled() {
-		o.OrderStatus = commonv1.Status_STATUS_FULFILLED
+		o.OrderStatus = StatusFulfilled
 	}
 
 	return nil
@@ -136,7 +134,7 @@ func (o *Order) lineItem(id uuid.UUID) *LineItem {
 
 func (o *Order) allLineItemsFulfilled() bool {
 	for _, item := range o.LineItems {
-		if item.ItemStatus != commonv1.Status_STATUS_FULFILLED {
+		if item.ItemStatus != StatusFulfilled {
 			return false
 		}
 	}
